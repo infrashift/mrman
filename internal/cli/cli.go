@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/infrashift/mrman/internal/version"
 )
@@ -396,6 +397,7 @@ func newReviewCmd(args *Args) *cobra.Command {
 	_ = edit.MarkFlagRequired("summary")
 
 	review.AddCommand(list, add, comments, watch, submit, threads, resolve, reply, edit)
+	review.AddCommand(advisoryCommands(args)...)
 	return review
 }
 
@@ -418,4 +420,64 @@ func rejectTuiFlags(cmd *cobra.Command) error {
 		}
 	}
 	return nil
+}
+
+// grantFlags adds the flags of an action behind the agent-submit interlock.
+func grantFlags(fs *pflag.FlagSet, args *Args) {
+	fs.StringVar(&args.Review.GrantPolicy, "grant-policy", "", "authorize by this committed garmr policy directory instead of a human grant (unattended use)")
+	fs.StringVar(&args.Review.GrantNamespace, "grant-namespace", "mrman", "policy namespace for --grant-policy")
+	fs.StringVar(&args.Review.Garmr, "garmr", "garmr", "garmr binary for --grant-policy")
+	fs.StringVar(&args.Review.RunID, "run-id", "", "the caller's run id, recorded with the authorization")
+	fs.StringVar(&args.Review.Agent, "agent", "", "the calling tool, recorded with the authorization")
+}
+
+// advisoryCommands are the commands of structured findings (ADR-0004):
+// findings (read-only), advise and waive (each behind a grant).
+func advisoryCommands(args *Args) []*cobra.Command {
+	findings := &cobra.Command{
+		Use:   "findings",
+		Short: "Print the structured findings, summaries and waivers of the pull request as JSON (read-only; sshadowforge)",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			args.Command = CommandReviewFindings
+			return nil
+		},
+	}
+	findings.Flags().StringVar(&args.Review.Session, "session", "", "session slug or path (required)")
+	_ = findings.MarkFlagRequired("session")
+
+	advise := &cobra.Command{
+		Use:   "advise",
+		Short: "Write one advisory of an agent: a finding, a summary, a withdrawal or a resolution (requires a grant naming advise, or --grant-policy; sshadowforge)",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			args.Command = CommandReviewAdvise
+			return nil
+		},
+	}
+	adviseFlags := advise.Flags()
+	adviseFlags.StringVar(&args.Review.Session, "session", "", "session slug or path (required)")
+	adviseFlags.StringVar(&args.Review.Input, "input", "", "the advisory as JSON: @file, or - for stdin (required)")
+	grantFlags(adviseFlags, args)
+	_ = advise.MarkFlagRequired("session")
+	_ = advise.MarkFlagRequired("input")
+
+	waive := &cobra.Command{
+		Use:   "waive",
+		Short: "Waive a finding by its fingerprint, or the review of a head, with a reason (requires a grant naming waive, or --grant-policy; sshadowforge)",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			args.Command = CommandReviewWaive
+			if (args.Review.FP == "") == (args.Review.Head == "") {
+				return fmt.Errorf("give one of --fp and --head")
+			}
+			return nil
+		},
+	}
+	waiveFlags := waive.Flags()
+	waiveFlags.StringVar(&args.Review.Session, "session", "", "session slug or path (required)")
+	waiveFlags.StringVar(&args.Review.FP, "fp", "", "the fingerprint of the finding to waive")
+	waiveFlags.StringVar(&args.Review.Head, "head", "", "the head commit whose review to waive")
+	waiveFlags.StringVar(&args.Review.Reason, "reason", "", "why the finding does not apply (required)")
+	grantFlags(waiveFlags, args)
+	_ = waive.MarkFlagRequired("session")
+	_ = waive.MarkFlagRequired("reason")
+	return []*cobra.Command{findings, advise, waive}
 }

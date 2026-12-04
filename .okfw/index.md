@@ -8,6 +8,11 @@ title: "mrman"
 
 <!-- okfw:generated — maintained by okfw; edits here are overwritten -->
 
+## Subdirectories
+
+* [decisions/](decisions/)
+* [issues/](issues/)
+
 ## Concepts
 
 * [Development workflow](development-workflow--01a20977ecf9.md) - The loop for each mrman change: branch, implement, make check until green, update the wiki and docs, pull request, merge on green CI, release by tag.

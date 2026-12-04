@@ -38,6 +38,14 @@ const (
 	// CommandReviewEdit edits a pull-request-level comment the token's
 	// identity wrote, behind the same grant as a submit.
 	CommandReviewEdit
+	// CommandReviewFindings prints the structured findings of the PR, on
+	// a forge that has them (ADR-0004).
+	CommandReviewFindings
+	// CommandReviewAdvise writes one advisory of an agent, behind the grant.
+	CommandReviewAdvise
+	// CommandReviewWaive waives a finding or the review of a head, behind
+	// the grant.
+	CommandReviewWaive
 	// CommandVersion prints the version line.
 	CommandVersion
 )
@@ -110,6 +118,11 @@ type ReviewOptions struct {
 	ParentID  string
 	// SummaryID and Comment drive `review edit`.
 	SummaryID string
+	// FP, Head and Reason drive `review waive`; Input drives `review
+	// advise` (a JSON advisory).
+	FP     string
+	Head   string
+	Reason string
 	// Findings makes `review threads` print the findings view (Vizzini
 	// ISSUE-027): vizzini-bot's threads, decoded.
 	Findings bool

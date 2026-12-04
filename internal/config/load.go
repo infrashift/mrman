@@ -67,6 +67,9 @@ var knownHostKeys = map[string]struct{}{
 	"token_cmd":            {},
 	"ca_file":              {},
 	"insecure_skip_verify": {},
+	"ssh_address":          {},
+	"key_file":             {},
+	"signing_key":          {},
 }
 
 var knownTemplateKeys = map[string]struct{}{
@@ -291,6 +294,9 @@ func applyForge(f map[string]any, forge *ForgeConfig, warnings *[]string) {
 		h.TokenCmd, _ = stringAt(entry, "token_cmd")
 		h.CAFile, _ = stringAt(entry, "ca_file")
 		h.InsecureSkipVerify, _ = boolAt(entry, "insecure_skip_verify")
+		h.SSHAddress, _ = stringAt(entry, "ssh_address")
+		h.KeyFile, _ = stringAt(entry, "key_file")
+		h.SigningKey, _ = stringAt(entry, "signing_key")
 		if strings.HasPrefix(strings.ToLower(h.APIBase), "http://") {
 			*warnings = append(*warnings, fmt.Sprintf(
 				"forge host %s: api_base uses plaintext http — tokens will be sent unencrypted", h.Host))

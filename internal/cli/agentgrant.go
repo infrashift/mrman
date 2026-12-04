@@ -44,6 +44,8 @@ var grantableEvents = map[string]bool{
 	"resolve":         false,
 	"reply":           false,
 	"edit":            false,
+	"advise":          false,
+	"waive":           false,
 }
 
 // DefaultGrantedEvents is what a bare --auto authorizes.

@@ -323,3 +323,30 @@ func TestParseReviewThreadsResolveReply(t *testing.T) {
 		t.Errorf("--auto=comment,reply,resolve,edit: %v %v", events, err)
 	}
 }
+
+// The commands of structured findings (ADR-0004).
+func TestTheAdvisoryCommands(t *testing.T) {
+	args, err := Parse([]string{"review", "findings", "--session", "s"})
+	if err != nil || args.Command != CommandReviewFindings || args.Review.Session != "s" {
+		t.Errorf("findings: %+v %v", args.Review, err)
+	}
+	args, err = Parse([]string{"review", "advise", "--session", "s", "--input", "@a.json", "--grant-policy", "p", "--agent", "vizzini-bot"})
+	if err != nil || args.Command != CommandReviewAdvise || args.Review.Input != "@a.json" || args.Review.GrantPolicy != "p" ||
+		args.Review.Agent != "vizzini-bot" {
+		t.Errorf("advise: %+v %v", args.Review, err)
+	}
+	args, err = Parse([]string{"review", "waive", "--session", "s", "--fp", "v1:aa", "--reason", "fine"})
+	if err != nil || args.Command != CommandReviewWaive || args.Review.FP != "v1:aa" || args.Review.Reason != "fine" {
+		t.Errorf("waive: %+v %v", args.Review, err)
+	}
+	for _, bad := range [][]string{
+		{"review", "waive", "--session", "s", "--reason", "r"},
+		{"review", "waive", "--session", "s", "--fp", "a", "--head", "b", "--reason", "r"},
+		{"review", "waive", "--session", "s", "--fp", "a"},
+		{"review", "advise", "--session", "s"},
+	} {
+		if _, err := Parse(bad); err == nil {
+			t.Errorf("%v: no error", bad)
+		}
+	}
+}

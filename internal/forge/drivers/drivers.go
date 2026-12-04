@@ -17,6 +17,7 @@ import (
 	"github.com/infrashift/mrman/internal/forge/forgetypes"
 	"github.com/infrashift/mrman/internal/forge/githubf"
 	"github.com/infrashift/mrman/internal/forge/gitlabf"
+	"github.com/infrashift/mrman/internal/forge/sfdf"
 	"github.com/infrashift/mrman/internal/vcs"
 )
 
@@ -105,6 +106,30 @@ func init() {
 				APIBase:    cfg.APIBase,
 				HTTPClient: client,
 				Token:      cfg.Token,
+				Runner:     vcs.SystemRunner{},
+			})
+		},
+	})
+	forge.Register(forge.Driver{
+		ID:             forgetypes.KindSshadowforge,
+		SlugPrefix:     "sfd",
+		ParseRepoPath:  sfdf.ParseRepoPath,
+		ParseTargetURL: sfdf.ParseTargetURL,
+		New: func(cfg forge.HostConfig) (forge.Forge, error) {
+			// The driver signs each request itself (ADR-0002); the client
+			// carries only TLS.
+			client, err := forge.BuildHTTPClient(cfg)
+			if err != nil {
+				return nil, err
+			}
+			return sfdf.New(sfdf.Options{
+				Host:       cfg.Host,
+				APIBase:    cfg.APIBase,
+				SSHAddress: cfg.SSHAddress,
+				HTTPClient: client,
+				Token:      cfg.Token,
+				KeyFile:    cfg.KeyFile,
+				SigningKey: cfg.SigningKey,
 				Runner:     vcs.SystemRunner{},
 			})
 		},

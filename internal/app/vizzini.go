@@ -36,11 +36,23 @@ type VizziniState struct {
 	Unanchored int
 	// Promoted marks findings already turned into a draft comment, by index.
 	Promoted map[int]bool
+	// FPs, when the findings came from the forge (sshadowforge), are their
+	// fingerprints by index. The forge chose the findings of the head, so the
+	// score of the diff does not make them stale.
+	FPs []string
 }
 
 // NewVizziniState sanitizes r's model-written text and checks it against
 // files, the diff it is meant to describe.
 func NewVizziniState(path string, r *risk.Report, files []model.DiffFile, p *risk.Policy) *VizziniState {
+	sanitizeReport(r)
+	v := &VizziniState{Path: path, Report: r, Policy: p, Promoted: map[int]bool{}}
+	v.refresh(files)
+	return v
+}
+
+// sanitizeReport cleans the model-written text of r.
+func sanitizeReport(r *risk.Report) {
 	for i := range r.Findings {
 		f := &r.Findings[i]
 		f.File = textsafe.SanitizeLine(f.File)
@@ -54,15 +66,14 @@ func NewVizziniState(path string, r *risk.Report, files []model.DiffFile, p *ris
 		}
 	}
 	r.Summary = textsafe.Sanitize(r.Summary)
-	v := &VizziniState{Path: path, Report: r, Policy: p, Promoted: map[int]bool{}}
-	v.refresh(files)
-	return v
 }
 
 // refresh recomputes staleness and anchoring after the diff changed.
 func (v *VizziniState) refresh(files []model.DiffFile) {
-	a := risk.Assess(files, v.Policy)
-	v.Stale = risk.Stale(v.Report, &a)
+	if v.FPs == nil {
+		a := risk.Assess(files, v.Policy)
+		v.Stale = risk.Stale(v.Report, &a)
+	}
 	paths := make(map[string]bool, len(files))
 	for i := range files {
 		paths[files[i].DisplayPath()] = true
@@ -78,6 +89,38 @@ func (v *VizziniState) refresh(files []model.DiffFile) {
 // LoadVizzini attaches a parsed report to the session.
 func (a *App) LoadVizzini(path string, r *risk.Report, p *risk.Policy) {
 	a.Vizzini = NewVizziniState(path, r, a.DiffFiles, p)
+}
+
+// LoadForgeFindings attaches the findings of the forge, with their
+// fingerprints by index, in place of a report file.
+func (a *App) LoadForgeFindings(r *risk.Report, fps []string) {
+	sanitizeReport(r)
+	if fps == nil {
+		fps = []string{}
+	}
+	a.Vizzini = &VizziniState{Path: "the forge", Report: r, Promoted: map[int]bool{}, FPs: fps}
+	a.Vizzini.refresh(a.DiffFiles)
+}
+
+// FindingAtCursor returns the most severe finding of the forge on the
+// cursor line, or on the open peek, and its fingerprint.
+func (a *App) FindingAtCursor() (int, string, bool) {
+	if a.Vizzini == nil || a.Vizzini.FPs == nil {
+		return 0, "", false
+	}
+	if p := a.CommentPeek; p != nil && len(p.Findings) > 0 {
+		return p.Findings[0], a.Vizzini.FPs[p.Findings[0]], true
+	}
+	lineno, side, ok := a.LineAtCursor()
+	path, okPath := a.CurrentFilePath()
+	if !ok || !okPath || side != model.LineSideNew {
+		return 0, "", false
+	}
+	idx := a.FindingsOnLine(path, lineno)
+	if len(idx) == 0 {
+		return 0, "", false
+	}
+	return idx[0], a.Vizzini.FPs[idx[0]], true
 }
 
 // refreshVizzini re-checks the report after DiffFiles changed.
@@ -343,6 +386,9 @@ func (a *App) VizziniHeader() string {
 		return ""
 	}
 	r := v.Report
+	if v.FPs != nil {
+		return fmt.Sprintf("forge findings · risk %d · %d finding%s", r.RiskScore, len(r.Findings), plural(len(r.Findings)))
+	}
 	s := fmt.Sprintf("vizzini %d (diff %d·model %d) · %d finding%s", r.RiskScore, r.BaseRiskScore, r.ModelRiskScore,
 		len(r.Findings), plural(len(r.Findings)))
 	if r.AutoApprove {

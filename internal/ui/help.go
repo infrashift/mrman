@@ -83,6 +83,7 @@ func helpContent(leader rune) []string {
 		"  :clip :export          copy the review to the clipboard",
 		"  :patch :reply          copy the review as a quoted-diff mail reply",
 		"  :clear :clearc         clear comments (and reviewed marks)",
+		"  :waive <reason>        waive the forge finding at the cursor (sshadowforge)",
 		"  :diff                  unified / side-by-side",
 		"  :wrap :set wrap!       toggle line wrap",
 		"  :set wrap :set nowrap  line wrap on / off",

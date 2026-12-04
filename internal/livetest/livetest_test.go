@@ -109,3 +109,23 @@ func TestRequireSubmitSkipsWithoutOptIn(t *testing.T) {
 	t.Setenv(EnvSubmit, "1")
 	RequireSubmit(t) // opted in: no skip
 }
+
+func TestTheEnvironmentOfTheSfdLiveTest(t *testing.T) {
+	all := map[string]string{EnvSFD: "http://127.0.0.1:8480", EnvSFDSSH: "127.0.0.1:23231", EnvSFDRepo: "r",
+		EnvSFDFile: "f", EnvSFDAgentKey: "k", EnvSFDAgentToken: "t", EnvSFDPersonKey: "agent", EnvSFDPR: "2"}
+	for k, v := range all {
+		t.Setenv(k, v)
+	}
+	e, missing := SFD()
+	if missing != "" || e.PR != 2 || !e.PersonInAgent() || e.Gateway != all[EnvSFD] {
+		t.Fatalf("%+v %q", e, missing)
+	}
+	t.Setenv(EnvSFDPR, "0")
+	if _, missing = SFD(); missing != EnvSFDPR {
+		t.Errorf("a bad number: %q", missing)
+	}
+	t.Setenv(EnvSFDRepo, "")
+	if _, missing = SFD(); missing != EnvSFDRepo {
+		t.Errorf("no repository: %q", missing)
+	}
+}

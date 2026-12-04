@@ -47,6 +47,7 @@ export default defineConfig({
 						{ label: 'Azure DevOps', slug: 'docs/forges/azure-devops' },
 						{ label: 'Forgejo & Gitea', slug: 'docs/forges/forgejo', badge: { text: 'Experimental', variant: 'caution' } },
 						{ label: 'Codeberg', slug: 'docs/forges/codeberg' },
+						{ label: 'SSHadowForge', slug: 'docs/forges/sshadowforge', badge: { text: 'Experimental', variant: 'caution' } },
 					],
 				},
 				{

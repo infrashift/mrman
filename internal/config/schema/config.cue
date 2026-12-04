@@ -5,8 +5,8 @@ package schema
 
 // #ForgeKind enumerates the supported forge drivers, plus the aliases the
 // forge pages document: "azure_devops" and "ado" for Azure DevOps, "gitea"
-// for Forgejo.
-#ForgeKind: "github" | "gitlab" | "azuredevops" | "azure_devops" | "ado" | "forgejo" | "gitea"
+// for Forgejo, "sfd" for sshadowforge.
+#ForgeKind: "github" | "gitlab" | "azuredevops" | "azure_devops" | "ado" | "forgejo" | "gitea" | "sshadowforge" | "sfd"
 
 // #ForgeHostBase holds the fields shared by both #ForgeHost variants.
 #ForgeHostBase: {
@@ -16,6 +16,12 @@ package schema
 	api_base?:             string & =~"^https?://[^\\s]+$"
 	ca_file?:              string
 	insecure_skip_verify?: bool
+	// ssh_address, key_file and signing_key are for sshadowforge only: the
+	// host:port of sfd-gitd, a key file of a machine, and the public key of
+	// the ssh-agent that signs.
+	ssh_address?: string & =~"^[^\\s:/]+:[0-9]{1,5}$"
+	key_file?:    string & !=""
+	signing_key?: string & !=""
 }
 
 // #ForgeHost allows at most one of token / token_cmd: each closed variant

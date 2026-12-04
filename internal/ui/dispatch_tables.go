@@ -46,6 +46,7 @@ var commandTable = map[input.CommandKind]commandHandler{
 		}
 		return true
 	},
+	input.CmdWaive:       waiveFinding,
 	input.CmdToggleWrap:  appCmd(func(a *app.App) { a.ToggleDiffWrap() }),
 	input.CmdSetWrap:     appCmd(func(a *app.App) { a.SetDiffWrap(true) }),
 	input.CmdSetNoWrap:   appCmd(func(a *app.App) { a.SetDiffWrap(false) }),

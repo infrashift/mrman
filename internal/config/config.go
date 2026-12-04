@@ -44,7 +44,7 @@ type ForgeHost struct {
 	// Host is the hostname the entry applies to (required).
 	Host string
 	// Forge names the driver for the host: "github", "gitlab",
-	// "azuredevops", or "forgejo".
+	// "azuredevops", "forgejo", or "sshadowforge".
 	Forge string
 	// APIBase overrides the API base URL for on-premise installations.
 	APIBase string
@@ -57,12 +57,18 @@ type ForgeHost struct {
 	CAFile string
 	// InsecureSkipVerify disables TLS certificate verification.
 	InsecureSkipVerify bool
+	// SSHAddress is host:port of sfd-gitd, for sshadowforge only.
+	SSHAddress string
+	// KeyFile is a private key that signs for sshadowforge (a machine).
+	KeyFile string
+	// SigningKey names the ssh-agent key that signs for sshadowforge.
+	SigningKey string
 }
 
 // ForgeConfig holds the [forge] section.
 type ForgeConfig struct {
 	// Default is the forge assumed for hosts that cannot be identified:
-	// "github", "gitlab", "azuredevops", or "forgejo".
+	// "github", "gitlab", "azuredevops", "forgejo", or "sshadowforge".
 	Default string
 	// CommentTypePrefix prepends "[TYPE] " to comment bodies on submit.
 	CommentTypePrefix bool
