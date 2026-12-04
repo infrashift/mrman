@@ -358,7 +358,7 @@ func TestTheOptionsOfTheDriver(t *testing.T) {
 		t.Fatal(err)
 	}
 	if d.ID() != forgetypes.KindSshadowforge || d.LocalCheckoutPath() != "" || !d.Capabilities().Approve ||
-		d.Capabilities().AtomicSubmit || strings.HasPrefix(d.opts.KeyFile, "~") || d.opts.CacheDir == "" {
+		d.Capabilities().AtomicSubmit || !d.Capabilities().StructuredFindings || d.Capabilities().SummaryThreads || strings.HasPrefix(d.opts.KeyFile, "~") || d.opts.CacheDir == "" {
 		t.Errorf("driver %+v", d.opts)
 	}
 	if _, err = d.signer(); err == nil {

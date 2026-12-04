@@ -111,6 +111,8 @@ func (d *Driver) Capabilities() forge.Capabilities {
 		ReviewThreads:     true,
 		MultiLineComments: true,
 		CommitRangeDiff:   true,
+		// forge.Advisor and forge.Waiver (threads.go, write.go).
+		StructuredFindings: true,
 	}
 }
 

@@ -145,10 +145,13 @@ maintainer.
 
 ```sh
 mrman review findings --session <slug>
-mrman review advise   --session <slug> --input @finding.json --grant-policy policy/
+mrman review advise   --session <slug> --input @advisories.json --grant-policy policy/
 mrman review waive    --session <slug> --fp v1:0f3a… --reason "a test value"
 ```
 
-See the [CLI reference](../../reference/cli/#review-findings). On the other
-forges these commands report that structured findings are not supported:
-there, Vizzini writes ordinary comments with markers.
+`review advise` takes one advisory or a list, checked once by the grant
+policy. See the [CLI reference](../../reference/cli/#review-findings). On the
+other forges these commands report that structured findings are not
+supported: there, Vizzini writes ordinary comments with markers.
+`vizzini-bot` finds out which by the capability `structured_findings` of
+`mrman pr --json`.

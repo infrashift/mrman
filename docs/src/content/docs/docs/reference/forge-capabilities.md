@@ -58,6 +58,8 @@ declares, so it does not drift from the code.
 | Review-requested filter | ✓ | ✓ | ✓ | ✓ | **—** |
 | Commit-scoped reviews | ✓ | ✓ | ✓ | **—** | **—** |
 | Structured findings and waivers | **—** | **—** | **—** | **—** | ✓ |
+| Thread dispositions | **—** | **—** | **—** | ✓ | **—** |
+| Summary threads | **—** | **—** | **—** | ✓ | **—** |
 
 GitHub Enterprise Server matches the GitHub column; Codeberg matches the
 Forgejo one. ⚗️ marks an experimental driver, as defined above.
@@ -214,6 +216,15 @@ category, a fingerprint and a state for each finding, and waivers of a
 maintainer. mrman shows them on the diff and writes them with `mrman review
 advise` and `mrman review waive`. See [SSHadowForge](../../forges/sshadowforge/#findings-summaries-and-waivers).
 On the other forges an agent writes ordinary comments.
+
+### Thread dispositions and summary threads
+
+These two rows say how Azure DevOps differs, for an agent such as
+`vizzini-bot`. A resolved thread there says why (*won't fix*, *by design*),
+so an agent can tell a dismissal from a fix. A pull-request-level comment
+there is a thread that starts active, so a branch policy that requires each
+comment resolved can block on it; an agent resolves its own summary thread.
+`mrman pr --json` prints both, with the other capabilities.
 
 ### Review-requested filter
 

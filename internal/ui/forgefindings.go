@@ -42,6 +42,9 @@ func forgeReport(rep *forge.FindingReport) (*risk.Report, []string, int) {
 	}
 	for _, f := range rep.Findings {
 		switch {
+		case f.Head != rep.Head:
+			// A finding or a summary of an earlier head is outdated, and its
+			// lines are those of that head: not this diff.
 		case f.Form == forge.FormSummary:
 			summary = append(summary, fmt.Sprintf("%s · verdict %s · risk %d · %s", f.Subject, f.Verdict, f.Risk, f.Body))
 			r.RiskScore = max(r.RiskScore, f.Risk)

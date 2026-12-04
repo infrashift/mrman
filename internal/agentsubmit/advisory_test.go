@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -19,6 +20,8 @@ type advisorForge struct {
 	posted  []forge.Advisory
 	waivers [][3]string
 	err     error
+	// failOn, when above 0, fails the failOn-th PostAdvisory only.
+	failOn int
 }
 
 func (f *advisorForge) base() *submitForge { return f.submitForge }
@@ -29,7 +32,10 @@ func (f *advisorForge) ListFindings(context.Context, *forge.PullRequestDetails) 
 
 func (f *advisorForge) PostAdvisory(_ context.Context, _ *forge.PullRequestDetails, a forge.Advisory) (string, error) {
 	f.posted = append(f.posted, a)
-	return "adv1", f.err
+	if f.failOn == len(f.posted) {
+		return "", errors.New("refused")
+	}
+	return "adv" + strconv.Itoa(len(f.posted)), f.err
 }
 
 func (f *advisorForge) Waive(_ context.Context, _ *forge.PullRequestDetails, fp, head, reason string) (string, error) {
@@ -44,7 +50,7 @@ func TestForgeFindings(t *testing.T) {
 	if err := ForgeFindings(store, reviewcli.Options{Session: path}, &out); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), `"head":"head1234","findings":[],"waivers":[]`) {
+	if !strings.Contains(out.String(), `"viewer":"bot","head":"head1234","findings":[],"waivers":[]`) {
 		t.Errorf("findings %s", out.String())
 	}
 	fake.err = errors.New("boom")
@@ -155,5 +161,46 @@ func TestAdviseAndWaiveByPolicy(t *testing.T) {
 	}
 	if len(fake.posted) != 1 || len(fake.waivers) != 1 {
 		t.Errorf("writes after a deny: %d %d", len(fake.posted), len(fake.waivers))
+	}
+}
+
+func TestAdviseAList(t *testing.T) {
+	fake := &advisorForge{submitForge: &submitForge{head: "head1234"}}
+	store, path := sessionWithGrant(t, fake, nil)
+	input := fakeGarmr(t, `{"decision":"allow","results":[]}`, 0, nil)
+	opts := Options{Options: reviewcli.Options{Session: path}, GrantPolicy: policyDir(t), RunID: "r1", Agent: "vizzini-bot"}
+	list := []byte(` [{"form":"finding","fp":"v1:aa","body":"a"},{"form":"summary","verdict":"findings","body":"s"}]`)
+	var out bytes.Buffer
+	if err := Advise(store, AdviseOptions{Options: opts, Advisory: list}, &out); err != nil {
+		t.Fatal(err)
+	}
+	var got AdviseListOutput
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got.Posted) != 2 || got.Posted[1].ID != "adv2" ||
+		got.Posted[1].Form != "summary" || got.FailedAt != nil || got.Authorization == nil {
+		t.Errorf("list %s %v", out.String(), err)
+	}
+	var sent PolicyInput
+	if err := json.Unmarshal(*input, &sent); err != nil || sent.Event != "advise" || sent.Comments != 2 {
+		t.Errorf("one check counts the list: %s", *input)
+	}
+
+	fake.posted, fake.failOn = nil, 2
+	out.Reset()
+	three := []byte(`[{"form":"finding","body":"a"},{"form":"finding","body":"b"},{"form":"summary","body":"c"}]`)
+	err := Advise(store, AdviseOptions{Options: opts, Advisory: three}, &out)
+	if !errors.Is(err, ErrPartialAdvise) {
+		t.Fatalf("a partial list: %v", err)
+	}
+	got = AdviseListOutput{}
+	if jerr := json.Unmarshal(out.Bytes(), &got); jerr != nil || len(got.Posted) != 1 || got.FailedAt == nil ||
+		*got.FailedAt != 1 || got.Error == "" || len(fake.posted) != 2 {
+		t.Errorf("a partial list prints what it wrote: %s %d", out.String(), len(fake.posted))
+	}
+
+	many := "[" + strings.Repeat(`{"form":"finding"},`, MaxAdvisories) + `{"form":"finding"}]`
+	for _, bad := range []string{`[]`, `[{"body":"no form"}]`, `[1]`, many} {
+		if err := Advise(store, AdviseOptions{Options: opts, Advisory: []byte(bad)}, &out); err == nil || errors.Is(err, ErrPartialAdvise) {
+			t.Errorf("%.40s: %v", bad, err)
+		}
 	}
 }

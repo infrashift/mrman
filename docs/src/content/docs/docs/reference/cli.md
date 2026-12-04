@@ -113,11 +113,18 @@ exits. It is how an agent learns a review's slug.
 ```json
 {"slug":"gh:github.com/owner/repo/pr/7","kind":"pr","path":"/home/me/.local/share/mrman/reviews/sessions/...json",
  "repo":"owner/repo","number":7,"title":"...","head_sha":"...","base_sha":"...",
- "file_count":11,"read_only":false,"granted_events":[]}
+ "file_count":11,"read_only":false,"forge":"github","capabilities":{"draft_reviews":true,"approve":true,…},
+ "granted_events":[]}
 ```
 
 `granted_events` is always empty: a command an agent can run cannot
 authorize anything. `read_only` is true for a closed or merged merge request.
+`forge` is the kind of the forge (`github`, `gitlab`, `forgejo`,
+`azure_devops`, `sshadowforge`), and `capabilities` holds the fields of the
+[capability table](../forge-capabilities/#the-table) in snake case, so an
+agent picks its behaviour by what the forge can do rather than by the URL.
+Three of them say what kind of forge it is: `structured_findings`
+(SSHadowForge), `thread_dispositions` and `summary_threads` (Azure DevOps).
 
 With `--vizzini-report`, the output gains a `vizzini` object containing:
 - `report`
@@ -447,12 +454,13 @@ mrman review findings --session <slug>
 ```
 
 Prints the structured findings of the head of the pull request: each finding
-and summary of an agent, with its state, and the waivers of maintainers. It
-only reads. Supported on SSHadowForge; the other forges report that
+and summary of an agent, with its state, and the waivers of maintainers.
+`viewer` is the subject that mrman acts as, so an agent can tell its own
+findings from those of others. It only reads. Supported on SSHadowForge; the other forges report that
 structured findings are not supported.
 
 ```json
-{"pr":"sfd://forge.mycorp.com/widget#12","head":"9f2c…","findings":[{"id":"…","subject":"acp/agent:vizzini-bot","form":"finding","head":"9f2c…","run":"r1","path":"a.go","start":3,"end":5,"side":"new","severity":"major","category":"Security","fp":"v1:0f3a…","state":"open","body":"…","created_at":"…"}],"waivers":[]}
+{"pr":"sfd://forge.mycorp.com/widget#12","viewer":"acp/agent:vizzini-bot","head":"9f2c…","findings":[{"id":"…","subject":"acp/agent:vizzini-bot","form":"finding","head":"9f2c…","run":"r1","path":"a.go","start":3,"end":5,"side":"new","severity":"major","category":"Security","fp":"v1:0f3a…","state":"open","body":"…","created_at":"…"}],"waivers":[]}
 ```
 
 `state` is `open`, `resolved`, `withdrawn`, `waived` or `outdated`.
@@ -463,8 +471,9 @@ structured findings are not supported.
 mrman review advise --session <slug> --input @finding.json --grant-policy policy/ --agent vizzini-bot
 ```
 
-Writes one advisory of an agent. `--input` is `@file` or `-` (stdin), a JSON
-object with a `form` and the fields of that form:
+Writes advisories of an agent. `--input` is `@file` or `-` (stdin): a JSON
+object with a `form` and the fields of that form, or a JSON array of up to
+500 of them:
 
 | Form | Fields |
 |---|---|
@@ -478,8 +487,18 @@ advisory rests on) and `body`. The forge checks the contract and refuses a
 withdrawal or a resolution of an advisory of another subject.
 
 It needs a human grant that names `advise`, or an allow from
-`--grant-policy` (the policy sees event `advise`). It prints
-`{"id":"<event id>","form":"finding"}`. Supported on SSHadowForge only.
+`--grant-policy` (the policy sees event `advise`, and `comments` counts the
+advisories). For one object it prints `{"id":"<event id>","form":"finding"}`.
+
+An array is checked once and written in order. mrman stops at the first
+advisory that the forge refuses, and prints what it wrote:
+
+```json
+{"posted":[{"id":"…","form":"finding"}],"failed_at":1,"error":"…"}
+```
+
+and exits non-zero. Put a summary last, so that it records a head only when
+every finding before it is written. Supported on SSHadowForge only.
 
 ### `review waive`
 

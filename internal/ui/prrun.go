@@ -252,6 +252,11 @@ type PrSessionOutput struct {
 	BaseSHA   string `json:"base_sha"`
 	FileCount int    `json:"file_count"`
 	ReadOnly  bool   `json:"read_only"`
+	// Forge is the kind of the forge (github, gitlab, forgejo,
+	// azure_devops, sshadowforge), and Capabilities what its driver
+	// declares: an agent picks its behaviour by these, not by the URL.
+	Forge        string              `json:"forge"`
+	Capabilities *forge.Capabilities `json:"capabilities"`
 	// GrantedEvents is always empty here: a headless open cannot issue a
 	// grant, because this is the path an agent can invoke. See
 	// internal/cli/agentgrant.go.
@@ -343,6 +348,8 @@ func RunPrHeadless(target string, opts cli.TuiOptions, out io.Writer) error {
 		HeadSHA:       details.HeadSHA,
 		BaseSHA:       details.BaseSHA,
 		FileCount:     len(opened.load.Files),
+		Forge:         string(opened.backend.ID()),
+		Capabilities:  new(opened.backend.Capabilities()),
 		Vizzini:       viz,
 		ReadOnly:      details.IsReadOnly(),
 		GrantedEvents: []string{},

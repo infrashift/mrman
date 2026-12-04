@@ -38,6 +38,16 @@ tests: [
 		expect: {decision: "allow", noViolations: true}
 	},
 	{
+		name:  "the bot may write findings and a summary"
+		input: _input & {event: "advise", comments: 12}
+		expect: {decision: "allow", noViolations: true}
+	},
+	{
+		name:  "a bot never waives a finding"
+		input: _input & {event: "waive", comments: 1}
+		expect: {decision: "deny", violations: [{id: "MRM-001"}]}
+	},
+	{
 		name:  "draft is not allowed unattended by default"
 		input: _input & {event: "draft"}
 		expect: {decision: "deny", violations: [{id: "MRM-001"}]}

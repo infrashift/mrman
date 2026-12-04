@@ -34,13 +34,15 @@ func (f *advisorUIForge) Waive(_ context.Context, _ *forge.PullRequestDetails, f
 }
 
 func sampleForgeReport() *forge.FindingReport {
-	return &forge.FindingReport{Head: "h", Findings: []forge.Finding{
+	return &forge.FindingReport{Head: "headsha", Findings: []forge.Finding{
 		{ID: "f1", Subject: "acp/agent:vizzini-bot", Form: forge.FormFinding, Head: "headsha", Path: "src/x.go", Start: 2, End: 3,
 			Side: "new", Severity: "critical", Category: "Security", FP: "v1:aa", State: "open", Body: "a magic \x1b[31mnumber"},
-		{ID: "f2", Form: forge.FormFinding, Path: "src/x.go", End: 1, Side: "new", Severity: "minor", FP: "v1:bb",
+		{ID: "f2", Form: forge.FormFinding, Head: "headsha", Path: "src/x.go", End: 1, Side: "new", Severity: "minor", FP: "v1:bb",
 			State: "open", WaivedBy: "forge/user:ana"},
-		{ID: "f3", Form: forge.FormFinding, Path: "src/x.go", End: 1, Side: "old", FP: "v1:cc"},
-		{ID: "s1", Subject: "acp/agent:vizzini-bot", Form: forge.FormSummary, Verdict: "blocking", Risk: 71, Body: "one problem"},
+		{ID: "f3", Form: forge.FormFinding, Head: "headsha", Path: "src/x.go", End: 1, Side: "old", FP: "v1:cc"},
+		{ID: "s1", Subject: "acp/agent:vizzini-bot", Form: forge.FormSummary, Head: "headsha", Verdict: "blocking", Risk: 71, Body: "one problem"},
+		{ID: "f4", Form: forge.FormFinding, Head: "older", Path: "src/x.go", End: 3, Side: "new", Severity: "critical", FP: "v1:dd", State: "outdated"},
+		{ID: "s0", Form: forge.FormSummary, Head: "older", Verdict: "findings", Risk: 99, Body: "the review of an older head"},
 		{ID: "x", Form: "withdrawal"},
 	}, Waivers: []forge.FindingWaiver{
 		{Subject: "forge/user:ana", FP: "v1:bb", Reason: "a test value"},
