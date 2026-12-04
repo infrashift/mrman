@@ -199,6 +199,28 @@ func TestParsePrSlugFields(t *testing.T) {
 	}
 }
 
+// An sshadowforge repository has a name and no owner, so its PR slug has
+// one repository segment, and the slug round-trips (vizzini-bot passes the
+// slug of `mrman pr --json` to `mrman review findings --session`).
+func TestParsePrSlugOfSshadowforge(t *testing.T) {
+	const in = "sfd:forge.lab/widget/pr/7"
+	parsed, err := Parse(in)
+	if err != nil {
+		t.Fatalf("Parse error: %v", err)
+	}
+	pr, ok := parsed.(PrSlug)
+	if !ok || pr.Forge != forgetypes.KindSshadowforge || pr.Host != "forge.lab" ||
+		!slices.Equal(pr.RepoPath, []string{"widget"}) || pr.Number != 7 {
+		t.Fatalf("Parse(%q) = %#v", in, parsed)
+	}
+	if got := pr.String(); got != in {
+		t.Errorf("String() = %q, want %q", got, in)
+	}
+	if _, err := Parse("sfd:forge.lab/pr/7"); !errors.Is(err, ErrInvalidShape) {
+		t.Errorf("a slug of sshadowforge with no repository: %v, want ErrInvalidShape", err)
+	}
+}
+
 func TestParseLocalSlugFields(t *testing.T) {
 	parsed, err := Parse("agavra/tuicr@~abc1234/commits/abc1234..def5678")
 	if err != nil {
