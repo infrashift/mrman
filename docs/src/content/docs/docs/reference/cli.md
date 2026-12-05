@@ -75,7 +75,8 @@ mrman pr 1 --auto                        # grants comment + draft
 mrman pr 1 --auto=comment,draft,approve  # explicit set
 ```
 
-Valid events: `comment`, `approve`, `request-changes`, `draft`. A bare `--auto`
+Valid events: `comment`, `approve`, `request-changes`, `draft`, `resolve`,
+`reply`, `edit`, `advise` and `waive`. A bare `--auto`
 grants `comment` and `draft` only — approval is what gets code merged, so it is
 never in the default set. `--auto=` with an empty list is an error telling you
 to omit the flag instead.
@@ -112,11 +113,18 @@ exits. It is how an agent learns a review's slug.
 ```json
 {"slug":"gh:github.com/owner/repo/pr/7","kind":"pr","path":"/home/me/.local/share/mrman/reviews/sessions/...json",
  "repo":"owner/repo","number":7,"title":"...","head_sha":"...","base_sha":"...",
- "file_count":11,"read_only":false,"granted_events":[]}
+ "file_count":11,"read_only":false,"forge":"github","capabilities":{"draft_reviews":true,"approve":true,…},
+ "granted_events":[]}
 ```
 
 `granted_events` is always empty: a command an agent can run cannot
 authorize anything. `read_only` is true for a closed or merged merge request.
+`forge` is the kind of the forge (`github`, `gitlab`, `forgejo`,
+`azure_devops`, `sshadowforge`), and `capabilities` holds the fields of the
+[capability table](../forge-capabilities/#the-table) in snake case, so an
+agent picks its behaviour by what the forge can do rather than by the URL.
+Three of them say what kind of forge it is: `structured_findings`
+(SSHadowForge), `thread_dispositions` and `summary_threads` (Azure DevOps).
 
 With `--vizzini-report`, the output gains a `vizzini` object containing:
 - `report`
@@ -378,6 +386,13 @@ a review thread node id (`PRRT_…`) on GitHub, a discussion id on GitLab, a
 thread number on Azure DevOps. On GitLab a single comment that was never
 started as a thread cannot be resolved, and is reported as failed.
 
+On SSHadowForge, the thread id is the event id of a finding, and mrman
+resolves only a finding of an agent that the identity of the key wrote. The
+resolution is an advisory for the head, and `--reply` is its body, not a
+comment of its own: an agent has the relation `agent`, which writes advisories
+and not comments. The thread of a person is reported as failed, because the
+forge has no resolved state for it.
+
 ### `review reply`
 
 ```sh
@@ -432,6 +447,82 @@ number on Azure DevOps. Supported on GitHub (and GitHub Enterprise Server),
 GitLab and Azure DevOps; Forgejo, Gitea and Codeberg report that editing is
 not supported.
 
+### `review findings`
+
+```sh
+mrman review findings --session <slug>
+```
+
+Prints the structured findings of the head of the pull request: each finding
+and summary of an agent, with its state, and the waivers of maintainers.
+`viewer` is the subject that mrman acts as, so an agent can tell its own
+findings from those of others. It only reads. Supported on SSHadowForge; the other forges report that
+structured findings are not supported.
+
+```json
+{"pr":"sfd://forge.mycorp.com/widget#12","viewer":"acp/agent:vizzini-bot","head":"9f2c…","findings":[{"id":"…","subject":"acp/agent:vizzini-bot","form":"finding","head":"9f2c…","run":"r1","path":"a.go","start":3,"end":5,"side":"new","severity":"major","category":"Security","fp":"v1:0f3a…","state":"open","body":"…","created_at":"…"}],"waivers":[]}
+```
+
+`state` is `open`, `resolved`, `withdrawn`, `waived` or `outdated`.
+
+### `review advise`
+
+```sh
+mrman review advise --session <slug> --input @finding.json --grant-policy policy/ --agent vizzini-bot
+```
+
+Writes advisories of an agent. `--input` is `@file` or `-` (stdin): a JSON
+object with a `form` and the fields of that form, or a JSON array of up to
+500 of them:
+
+| Form | Fields |
+|---|---|
+| `finding` | `head`, `path`, `start_line`, `end_line`, `side`, `severity` (`critical`, `major`, `minor`, `trivial`), `category`, `fp`, `run`, optional `supersedes` |
+| `summary` | `head`, `run`, `verdict` (`clean`, `findings`, `failed`), `risk` (0 to 100) |
+| `withdrawal` | `target`: the id of an own finding |
+| `resolution` | `target`, `head` |
+
+Each form also takes `confidence` (`high`, `medium`, `low`), `basis` (what the
+advisory rests on) and `body`. The forge checks the contract and refuses a
+withdrawal or a resolution of an advisory of another subject.
+
+It needs a human grant that names `advise`, or an allow from
+`--grant-policy` (the policy sees event `advise`, and `comments` counts the
+advisories). For one object it prints `{"id":"<event id>","form":"finding"}`.
+
+An array is checked once and written in order. mrman stops at the first
+advisory that the forge refuses, and prints what it wrote:
+
+```json
+{"posted":[{"id":"…","form":"finding"}],"failed_at":1,"error":"…"}
+```
+
+and exits non-zero. Put a summary last, so that it records a head only when
+every finding before it is written. Supported on SSHadowForge only.
+
+### `review waive`
+
+```sh
+mrman review waive --session <slug> --fp v1:0f3a… --reason "a test value, not a secret"
+mrman review waive --session <slug> --head 9f2c… --reason "a hotfix; the review follows"
+```
+
+Waives a finding by its fingerprint, or the review of one head, with a
+reason. The forge refuses the author of the pull request, and a person who is
+not a maintainer.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--session <slug>` | — | **Required** |
+| `--fp <fingerprint>` | — | The fingerprint of the finding; or |
+| `--head <commit>` | — | the head whose review to waive. Give exactly one. |
+| `--reason <text>` | — | **Required** |
+| `--grant-policy`, `--grant-namespace`, `--garmr`, `--run-id`, `--agent` | | As for `review submit`; the policy sees event `waive` |
+
+It needs a human grant that names `waive`, or an allow from
+`--grant-policy`. It prints `{"id":"<event id>"}`. Supported on SSHadowForge
+only.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -485,5 +576,6 @@ Not part of the CLI, but useful to know they exist:
 | `MRMAN_LIVE_PR=<target>` | Enables the opt-in tests against a real merge request; any target `mrman pr` takes |
 | `MRMAN_LIVE_SUBMIT=1` | Additionally allows the tests that post a real review |
 | `MRMAN_LIVE_READONLY_TOKEN` | A `read_api` token for the GitLab test's read-only step |
+| `MRMAN_LIVE_SFD=<gateway URL>` and `MRMAN_LIVE_SFD_*` | Enable the test of the SSHadowForge driver against a stack of the forge |
 
 See [Testing Against a Real Forge](../../contributing/live-testing/).

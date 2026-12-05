@@ -560,3 +560,54 @@ submit pushed straight after a commit landed on the old head
 ```sh
 scripts/gitlab-live-fixture.sh down   # close fixture MRs, delete mrman-e2e-* branches, revoke the tokens
 ```
+
+## SSHadowForge: a stack of the forge
+
+The driver of [SSHadowForge](../../forges/sshadowforge/) has its own live test,
+`TestLiveSshadowforge` in `internal/forge/sfdf`. You do not set it up by hand:
+the end-to-end test of the forge starts a stack with ACP, makes the people,
+the repository and a second pull request, and runs the test of mrman against
+them.
+
+```sh
+cd ../sshadowforge
+SFD_E2E_MRMAN=../mrman RUNTIME=docker scripts/e2e.sh   # or RUNTIME=podman
+```
+
+The test runs two drivers:
+
+- **A person**, a maintainer who is not the author. It approves with an
+  anchored comment and a body, answers in the thread, and waives a finding.
+  The compose form of ACP has no SSH signer, so the person signs with a key
+  that ACP knows. Only a certificate signs a read, so the agent machine does
+  the reads in this run.
+- **An agent machine** with a key file and a token. It reads the list, the
+  pull request, the diff, the commits and the lines of a file, writes two
+  findings and a summary, resolves one finding, and reads the states back.
+
+The lab of the forge runs the same test with a person certificate in the
+ssh-agent (`SFD_LAB_E2E_PARTS=mrman scripts/lab-e2e.sh`): there the person
+signs the events and the reads with the certificate.
+
+Run it by hand against a stack that is already up with the variables in
+`internal/livetest/sfd.go`: `MRMAN_LIVE_SFD` (the gateway), `_SSH`, `_REPO`,
+`_PR`, `_FILE`, `_AGENT_KEY`, `_AGENT_TOKEN` and `_PERSON_KEY` (a key file, or
+`agent`). Set `GIT_SSH_COMMAND` when the host key of sfd-gitd is not in your
+`known_hosts`.
+
+### What live testing caught on SSHadowForge
+
+**An agent could not resolve its own finding with a reply.** The driver wrote
+the reply as a comment, then the resolution. The gateway refused the comment:
+an agent has the relation `agent`, which writes advisories, and not
+`contributor`, which writes comments. The unit tests used a fake gateway that
+admits each event. The reply is now the body of the resolution.
+
+**The driver did not see the certificate of `acpctl login`.** `acpctl login`
+puts the key and its certificate in the ssh-agent. The driver looked for an
+`*ssh.Certificate`, but a signer of the agent gives its key as an
+`*agent.Key`, so the driver saw two plain keys and refused to choose. The unit
+tests made the certificate with `ssh.NewCertSigner`, which gives an
+`*ssh.Certificate`. Only the lab, with a real login, showed it. The driver now
+parses the key, and a test serves a key and its certificate from a real agent
+keyring.

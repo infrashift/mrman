@@ -51,7 +51,8 @@ func main() {
 		}
 	case cli.CommandReviewList, cli.CommandReviewAdd, cli.CommandReviewComments,
 		cli.CommandReviewWatch, cli.CommandReviewSubmit, cli.CommandReviewThreads, cli.CommandReviewResolve,
-		cli.CommandReviewReply, cli.CommandReviewEdit:
+		cli.CommandReviewReply, cli.CommandReviewEdit, cli.CommandReviewFindings, cli.CommandReviewAdvise,
+		cli.CommandReviewWaive:
 		if err := runReview(args); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(1)
@@ -99,6 +100,10 @@ func runReview(args *cli.Args) error {
 		return runReply(store, opts, args)
 	case cli.CommandReviewEdit:
 		return runEdit(store, opts, args)
+	case cli.CommandReviewFindings:
+		return agentsubmit.ForgeFindings(store, opts, os.Stdout)
+	case cli.CommandReviewAdvise, cli.CommandReviewWaive:
+		return runAdvisory(store, opts, args)
 	}
 	return nil
 }
@@ -265,4 +270,26 @@ func runSubmit(store *persistence.Store, opts reviewcli.Options, args *cli.Args)
 		os.Exit(1)
 	}
 	return err
+}
+
+// runAdvisory writes an advisory or a waiver, rendering an interlock refusal
+// as JSON on stdout like runSubmit does.
+func runAdvisory(store *persistence.Store, opts reviewcli.Options, args *cli.Args) error {
+	gopts := agentsubmit.Options{
+		Options:        opts,
+		GrantPolicy:    args.Review.GrantPolicy,
+		GrantNamespace: args.Review.GrantNamespace,
+		Garmr:          args.Review.Garmr,
+		RunID:          args.Review.RunID,
+		Agent:          args.Review.Agent,
+	}
+	if args.Command == cli.CommandReviewWaive {
+		return writeRefusal(agentsubmit.Waive(store, agentsubmit.WaiveOptions{Options: gopts,
+			FP: args.Review.FP, Head: args.Review.Head, Reason: args.Review.Reason}, os.Stdout))
+	}
+	body, err := bodyArg(args)
+	if err != nil {
+		return err
+	}
+	return writeRefusal(agentsubmit.Advise(store, agentsubmit.AdviseOptions{Options: gopts, Advisory: []byte(body)}, os.Stdout))
 }

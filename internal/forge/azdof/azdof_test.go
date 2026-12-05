@@ -58,11 +58,12 @@ func TestIdentityAndCapabilities(t *testing.T) {
 	}
 	caps := d.Capabilities()
 	if caps.DraftReviews || caps.ReviewSummaries || caps.ThreadOutdated ||
-		caps.CommitRangeDiff || caps.AtomicSubmit || caps.CommitScopedReviews {
+		caps.CommitRangeDiff || caps.AtomicSubmit || caps.CommitScopedReviews || caps.StructuredFindings {
 		t.Errorf("capabilities that ADO lacks must be false: %+v", caps)
 	}
 	if !caps.Approve || !caps.RequestChanges || !caps.ReviewThreads ||
-		!caps.ThreadResolution || !caps.MultiLineComments || !caps.ReviewRequestedFilter {
+		!caps.ThreadResolution || !caps.MultiLineComments || !caps.ReviewRequestedFilter ||
+		!caps.ThreadDispositions || !caps.SummaryThreads {
 		t.Errorf("capabilities that ADO has must be true: %+v", caps)
 	}
 }

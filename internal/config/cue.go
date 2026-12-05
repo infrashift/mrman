@@ -25,13 +25,17 @@ const maxVetPasses = 64
 // urlishPattern matches the api_base constraint in schema/config.cue.
 var urlishPattern = regexp.MustCompile(`^https?://\S+$`)
 
+// sshAddressPattern matches the ssh_address constraint in schema/config.cue.
+var sshAddressPattern = regexp.MustCompile(`^[^\s:/]+:[0-9]{1,5}$`)
+
 var validForgeKinds = map[string]struct{}{
 	"github": {}, "gitlab": {}, "azuredevops": {}, "forgejo": {},
-	"azure_devops": {}, "ado": {}, "gitea": {}, // documented aliases
+	"sshadowforge": {},
+	"azure_devops": {}, "ado": {}, "gitea": {}, "sfd": {}, // documented aliases
 }
 
-const forgeKindMessage = `must be "github", "gitlab", "azuredevops", or "forgejo"` +
-	` (aliases: "azure_devops", "ado", "gitea")`
+const forgeKindMessage = `must be "github", "gitlab", "azuredevops", "forgejo", or "sshadowforge"` +
+	` (aliases: "azure_devops", "ado", "gitea", "sfd")`
 
 // keyMessages maps config key paths to human-readable constraint messages
 // used when CUE validation rejects the key.
@@ -231,6 +235,11 @@ func hostWarning(item any, idx int) string {
 	if base, present := entry["api_base"]; present {
 		if s, isStr := base.(string); !isStr || !urlishPattern.MatchString(s) {
 			return prefix + ": `api_base` must be an http(s) URL — entry ignored"
+		}
+	}
+	if addr, present := entry["ssh_address"]; present {
+		if s, isStr := addr.(string); !isStr || !sshAddressPattern.MatchString(s) {
+			return prefix + ": `ssh_address` must be host:port — entry ignored"
 		}
 	}
 	return prefix + ": invalid entry — ignored"

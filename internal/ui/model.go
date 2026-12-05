@@ -209,6 +209,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.handlePatchListResult(msg)
 	case prOpenResultMsg:
 		return m, m.handlePrOpenResult(msg)
+	case forgeFindingsMsg:
+		m.handleForgeFindings(msg)
+		return m, nil
 	case remoteCommentsResultMsg:
 		m.handleRemoteCommentsResult(msg)
 	case prContextResultMsg:

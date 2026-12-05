@@ -262,6 +262,7 @@ session.
 | `:clip` `:export` | Copy the review markdown to the clipboard |
 | `:patch` `:reply` | Copy the review as a quoted-diff mail reply |
 | `:clear` | Clear comments and reviewed marks |
+| `:waive <reason>` | Waive the finding of the forge at the cursor (SSHadowForge) |
 | `:clearc` | Clear comments only |
 | `:diff` | Toggle unified / side-by-side |
 | `:wrap` `:set wrap!` | Toggle line wrap |

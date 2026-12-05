@@ -58,6 +58,7 @@ const (
 	CmdCommentsUnresolved
 	CmdCommentsAll
 	CmdCommentsHide
+	CmdWaive       // :waive {reason} — a forge finding at the cursor
 	CmdGotoLine    // :{N} — new side
 	CmdGotoLineOld // :o{N} — old side
 )
@@ -67,6 +68,7 @@ type Command struct {
 	Kind CommandKind
 	N    uint32 // GotoLine target
 	Raw  string // original input, for error messages
+	Arg  string // the text after the command name (:waive)
 }
 
 // commandSpecs maps every accepted spelling to its kind, in tuicr's order
@@ -126,6 +128,9 @@ func ParseCommand(inputStr string) Command {
 		if trimmed == spec.name {
 			return Command{Kind: spec.kind, Raw: trimmed}
 		}
+	}
+	if rest, ok := strings.CutPrefix(trimmed, "waive"); ok && (rest == "" || rest[0] == ' ') {
+		return Command{Kind: CmdWaive, Arg: strings.TrimSpace(rest), Raw: trimmed}
 	}
 	if n, ok := parseLineno(trimmed, ""); ok {
 		return Command{Kind: CmdGotoLine, N: n, Raw: trimmed}

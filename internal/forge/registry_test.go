@@ -673,3 +673,24 @@ func TestAzureDevOpsServerTargets(t *testing.T) {
 		}
 	}
 }
+
+// TestSshadowforgeHostConfig: a [[forge.hosts]] entry of sshadowforge names
+// the kind, and its SSH address and signing settings reach the driver.
+func TestSshadowforgeHostConfig(t *testing.T) {
+	cfg := config.ForgeConfig{Hosts: []config.ForgeHost{{
+		Host: "forge.example", Forge: "sfd", APIBase: "https://forge.example:8480",
+		SSHAddress: "forge.example:23231", KeyFile: "/k", SigningKey: "ssh-ed25519 AAAA",
+	}}}
+	kind, known := ResolveHostKind("forge.example", cfg)
+	if !known || kind != forgetypes.KindSshadowforge {
+		t.Fatalf("kind %q known %v", kind, known)
+	}
+	hc, err := ResolveHostConfig("forge.example", kind, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hc.SSHAddress != "forge.example:23231" || hc.KeyFile != "/k" || hc.SigningKey != "ssh-ed25519 AAAA" ||
+		hc.APIBase != "https://forge.example:8480" {
+		t.Errorf("host config %+v", hc)
+	}
+}

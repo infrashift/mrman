@@ -326,7 +326,7 @@ func TestPerKeyRejectionsFallBackWhileOthersSurvive(t *testing.T) {
 		{
 			name:     "forge default enum",
 			toml:     "[forge]\ndefault = \"bitbucket\"",
-			wantWarn: "config `forge.default`: must be \"github\", \"gitlab\", \"azuredevops\", or \"forgejo\" (aliases: \"azure_devops\", \"ado\", \"gitea\")",
+			wantWarn: "config `forge.default`: must be \"github\", \"gitlab\", \"azuredevops\", \"forgejo\", or \"sshadowforge\" (aliases: \"azure_devops\", \"ado\", \"gitea\", \"sfd\")",
 			check: func(t *testing.T, cfg Config) {
 				if cfg.Forge.Default != "github" {
 					t.Errorf("Forge.Default = %q, want github", cfg.Forge.Default)
@@ -613,7 +613,7 @@ forge = "bitbucket"
 host = "good.example"
 forge = "azuredevops"
 `)
-	requireWarning(t, warnings, "config `forge.hosts[0]`: `forge` must be \"github\", \"gitlab\", \"azuredevops\", or \"forgejo\" (aliases: \"azure_devops\", \"ado\", \"gitea\") — entry ignored")
+	requireWarning(t, warnings, "config `forge.hosts[0]`: `forge` must be \"github\", \"gitlab\", \"azuredevops\", \"forgejo\", or \"sshadowforge\" (aliases: \"azure_devops\", \"ado\", \"gitea\", \"sfd\") — entry ignored")
 	if len(cfg.Forge.Hosts) != 1 || cfg.Forge.Hosts[0].Forge != "azuredevops" {
 		t.Errorf("Hosts = %+v, want only the azuredevops entry", cfg.Forge.Hosts)
 	}
@@ -884,5 +884,33 @@ func TestRiskSectionRejections(t *testing.T) {
 	requireWarning(t, warnings, "config `risk`: must be a table")
 	if cfg.Risk.Enabled {
 		t.Error("a malformed section must leave risk off")
+	}
+}
+
+// TestSshadowforgeHost: the fields of a host of sshadowforge load, and a bad
+// ssh_address drops the entry with a precise warning.
+func TestSshadowforgeHost(t *testing.T) {
+	cfg, warnings := loadString(t, `
+[[forge.hosts]]
+host = "forge.example"
+forge = "sshadowforge"
+api_base = "https://forge.example:8480"
+ssh_address = "forge.example:23231"
+key_file = "/keys/agent"
+signing_key = "ssh-ed25519 AAAA"
+
+[[forge.hosts]]
+host = "bad.example"
+forge = "sfd"
+ssh_address = "no port"
+`)
+	requireWarning(t, warnings, "config `forge.hosts[1]`: `ssh_address` must be host:port — entry ignored")
+	if len(cfg.Forge.Hosts) != 1 {
+		t.Fatalf("Hosts = %+v, want one", cfg.Forge.Hosts)
+	}
+	h := cfg.Forge.Hosts[0]
+	if h.Forge != "sshadowforge" || h.SSHAddress != "forge.example:23231" || h.KeyFile != "/keys/agent" ||
+		h.SigningKey != "ssh-ed25519 AAAA" {
+		t.Errorf("host = %+v", h)
 	}
 }

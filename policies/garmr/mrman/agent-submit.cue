@@ -9,7 +9,9 @@
 // `mrman review resolve --grant-policy DIR` is decided the same way, with
 // event "resolve" and comments counting the threads to resolve,
 // `mrman review reply` with event "reply" and one comment, and
-// `mrman review edit` with event "edit" and one comment.
+// `mrman review edit` with event "edit" and one comment, and
+// `mrman review advise` with event "advise" and comments counting the
+// advisories of its list.
 //
 // A human grant (`mrman pr <target> --auto`) is the interactive way; this
 // file is the unattended one. Commit it, review changes to it like code: the
@@ -25,8 +27,11 @@ package mrman
 // e.g. a /vizzini command; it adds a comment and changes nothing else. edit
 // (`mrman review edit`) changes a pull-request-level comment: mrman edits
 // only comments the token's own identity wrote, e.g. the bot's status
-// comment, and never a person's words.
-_allowedEvents: ["comment", "resolve", "reply", "edit"]
+// comment, and never a person's words. advise (`mrman review advise`)
+// writes findings and a summary on a forge that keeps them as data
+// (sshadowforge): it decides a merge only through a review gate that the
+// repository itself declares. waive is not listed: a bot never waives.
+_allowedEvents: ["comment", "resolve", "reply", "edit", "advise"]
 
 // Forge identities (the login the token authenticates as, as the forge
 // reports it; on Azure DevOps the display name) allowed to submit.

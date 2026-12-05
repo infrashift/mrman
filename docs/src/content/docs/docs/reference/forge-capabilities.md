@@ -13,6 +13,7 @@ has been leaned on.
 |---|---|---|
 | Supported | GitHub, GitHub Enterprise Server, Azure DevOps, GitLab (gitlab.com and self-managed), Codeberg | Exercised end to end against a live instance, not only against recorded API shapes. GitLab: CE 19.3.2 on 2026-09-25, gitlab.com on 2026-10-08. Codeberg: Forgejo 16, 2026-10-08. |
 | **Experimental** | Self-hosted Forgejo & Gitea | The Forgejo driver passed against Codeberg; other Forgejo versions, and Gitea, have not been exercised. |
+| **Experimental** | SSHadowForge | The driver passes a live run against stacks that the forge's end-to-end test starts on Docker and Podman; no long-running installation yet. |
 
 Experimental does **not** mean unfinished — read the table below for what each
 driver actually does, which in Forgejo's case is most of it. It
@@ -42,20 +43,23 @@ one the forge cannot do is refused before any request goes out.
 This table is the canonical one. Each row corresponds to a field the driver
 declares, so it does not drift from the code.
 
-| | GitHub | GitLab | Forgejo / Gitea ⚗️ | Azure DevOps |
-|---|:--:|:--:|:--:|:--:|
-| Draft reviews | ✓ | ✓ | ✓ | **—** |
-| Approve | ✓ | ✓ | ✓ | ✓ (vote) |
-| Request changes | ✓ | ✓ (15.11+) | ✓ | ✓ (vote) |
-| Review summaries | ✓ | **—** | ✓ | **—** |
-| Review threads | ✓ | ✓ | ✓ (synthesized) | ✓ |
-| Thread resolution | ✓ | ✓ | ~ approximated | ✓ |
-| Outdated threads | ✓ | **—** | ~ approximated | **—** |
-| Multi-line comments | ✓ | ✓ | **—** downgraded | ✓ |
-| Per-commit range diff | ✓ | ✓ | local checkout only | **—** |
-| Atomic submit | ✓ | **—** | ✓ | **—** |
-| Review-requested filter | ✓ | ✓ | ✓ | ✓ |
-| Commit-scoped reviews | ✓ | ✓ | ✓ | **—** |
+| | GitHub | GitLab | Forgejo / Gitea ⚗️ | Azure DevOps | SSHadowForge ⚗️ |
+|---|:--:|:--:|:--:|:--:|:--:|
+| Draft reviews | ✓ | ✓ | ✓ | **—** | **—** |
+| Approve | ✓ | ✓ | ✓ | ✓ (vote) | ✓ |
+| Request changes | ✓ | ✓ (15.11+) | ✓ | ✓ (vote) | **—** |
+| Review summaries | ✓ | **—** | ✓ | **—** | ✓ |
+| Review threads | ✓ | ✓ | ✓ (synthesized) | ✓ | ✓ |
+| Thread resolution | ✓ | ✓ | ~ approximated | ✓ | ~ findings only |
+| Outdated threads | ✓ | **—** | ~ approximated | **—** | ~ findings only |
+| Multi-line comments | ✓ | ✓ | **—** downgraded | ✓ | ✓ |
+| Per-commit range diff | ✓ | ✓ | local checkout only | **—** | ✓ (mirror) |
+| Atomic submit | ✓ | **—** | ✓ | **—** | **—** |
+| Review-requested filter | ✓ | ✓ | ✓ | ✓ | **—** |
+| Commit-scoped reviews | ✓ | ✓ | ✓ | **—** | **—** |
+| Structured findings and waivers | **—** | **—** | **—** | **—** | ✓ |
+| Thread dispositions | **—** | **—** | **—** | ✓ | **—** |
+| Summary threads | **—** | **—** | **—** | ✓ | **—** |
 
 GitHub Enterprise Server matches the GitHub column; Codeberg matches the
 Forgejo one. ⚗️ marks an experimental driver, as defined above.
@@ -128,7 +132,9 @@ reference](../cli/#review-resolve)) write to existing threads, and `mrman
 review edit` changes a pull-request-level comment. They work on
 GitHub, GitHub Enterprise Server, GitLab and Azure DevOps. Forgejo, Gitea and
 Codeberg report them as not supported: that driver synthesizes threads from
-loose comments, so there is no forge thread to write to. Everywhere, `resolve` closes only threads the token's own identity
+loose comments, so there is no forge thread to write to. SSHadowForge
+supports `reply`, and `resolve` for the findings of agents only; it has no
+`edit`, because an event in its log does not change. Everywhere, `resolve` closes only threads the token's own identity
 started, and `edit` changes only comments it wrote.
 
 ### Multi-line comments
@@ -203,10 +209,29 @@ Azure DevOps compensates elsewhere: mrman attaches iteration context and the
 file's change-tracking id to each comment, which is what keeps anchors attached
 to the right line across new iterations.
 
+### Structured findings and waivers
+
+Only SSHadowForge keeps the findings of an agent as data: a severity, a
+category, a fingerprint and a state for each finding, and waivers of a
+maintainer. mrman shows them on the diff and writes them with `mrman review
+advise` and `mrman review waive`. See [SSHadowForge](../../forges/sshadowforge/#findings-summaries-and-waivers).
+On the other forges an agent writes ordinary comments.
+
+### Thread dispositions and summary threads
+
+These two rows say how Azure DevOps differs, for an agent such as
+`vizzini-bot`. A resolved thread there says why (*won't fix*, *by design*),
+so an agent can tell a dismissal from a fix. A pull-request-level comment
+there is a thread that starts active, so a branch policy that requires each
+comment resolved can block on it; an agent resolves its own summary thread.
+`mrman pr --json` prints both, with the other capabilities.
+
 ### Review-requested filter
 
-Every forge supports it. `r` in the merge-request list toggles between everything
-open and what is waiting on your review.
+Every forge but SSHadowForge supports it. `r` in the merge-request list toggles between everything
+open and what is waiting on your review. On SSHadowForge a review request is a
+job of the forge for an agent, not a list of people, so the list shows all
+open pull requests.
 
 ## Where this comes from
 
@@ -218,6 +243,7 @@ Each driver declares its own capabilities:
 | GitLab | `internal/forge/gitlabf/gitlabf.go` |
 | Forgejo / Gitea | `internal/forge/forgejof/forgejof.go` |
 | Azure DevOps | `internal/forge/azdof/azdof.go` |
+| SSHadowForge | `internal/forge/sfdf/driver.go` |
 
 If this page and a driver disagree, the driver is right — please
 [open an issue](https://github.com/infrashift/mrman/issues).

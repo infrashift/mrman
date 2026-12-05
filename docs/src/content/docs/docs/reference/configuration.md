@@ -113,6 +113,12 @@ ca_file = "/etc/ssl/corp.pem"
 A host entry may set `token` or `token_cmd`, not both — the schema rejects
 it rather than leaving you guessing which one won.
 
+An SSHadowForge host (`forge = "sshadowforge"` or `"sfd"`) has three more
+fields: `ssh_address` (`host:port` of sfd-gitd), `signing_key` (the key of
+the ssh-agent that signs, for a person) and `key_file` (the private key that
+signs, for a machine). A person sets no token. See
+[SSHadowForge](../../forges/sshadowforge/).
+
 Tokens resolve per host in this order: a SaaS-scoped environment variable
 (`GITHUB_TOKEN`, `GITLAB_TOKEN`, `AZURE_DEVOPS_EXT_PAT`,
 `FORGEJO_TOKEN` / `CODEBERG_TOKEN`; `GH_ENTERPRISE_TOKEN` for other GitHub
@@ -145,6 +151,8 @@ halfway through a submit:
 | Multi-line comments | ✓ | ✓ | downgraded | ✓ |
 | Per-commit range diff | ✓ | ✓ | local only | — |
 | Atomic submit | ✓ | — | ✓ | — |
+
+SSHadowForge is in the [capabilities reference](../forge-capabilities/).
 
 Where a forge cannot do something, mrman degrades and says so: multi-line
 comments collapse to a single line with the span in the body, and a forge

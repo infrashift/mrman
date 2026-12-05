@@ -15,6 +15,8 @@ const (
 	KindGitLab      Kind = "gitlab"
 	KindAzureDevOps Kind = "azure_devops"
 	KindForgejo     Kind = "forgejo"
+	// KindSshadowforge is sshadowforge, an event-sourced forge on SSH.
+	KindSshadowforge Kind = "sshadowforge"
 )
 
 // SlugPrefix returns the short prefix used in PR slugs.
@@ -28,6 +30,8 @@ func (k Kind) SlugPrefix() string {
 		return "ado"
 	case KindForgejo:
 		return "fj"
+	case KindSshadowforge:
+		return "sfd"
 	}
 	return string(k)
 }
@@ -44,6 +48,8 @@ func KindFromSlugPrefix(prefix string) (Kind, bool) {
 		return KindAzureDevOps, true
 	case "fj":
 		return KindForgejo, true
+	case "sfd":
+		return KindSshadowforge, true
 	}
 	return "", false
 }
@@ -60,9 +66,13 @@ type Repository struct {
 }
 
 // PathSegments returns the repo path between host and the pr/<n> suffix in
-// slugs and URLs: owner[/project]/name split on owner slashes.
+// slugs and URLs: owner[/project]/name split on owner slashes. A repository
+// of sshadowforge has no owner: its path is the name only.
 func (r Repository) PathSegments() []string {
-	segs := strings.Split(r.Owner, "/")
+	var segs []string
+	if r.Owner != "" {
+		segs = strings.Split(r.Owner, "/")
+	}
 	if r.Project != "" {
 		segs = append(segs, r.Project)
 	}

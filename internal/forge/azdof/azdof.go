@@ -133,6 +133,8 @@ func (d *Driver) Capabilities() forge.Capabilities {
 		ReviewRequestedFilter: true,
 		AtomicSubmit:          false,
 		CommitScopedReviews:   false,
+		ThreadDispositions:    true,
+		SummaryThreads:        true,
 	}
 }
 

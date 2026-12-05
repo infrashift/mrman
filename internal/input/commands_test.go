@@ -130,3 +130,15 @@ func TestLongestCommonPrefixKeepsWholeCharacters(t *testing.T) {
 		t.Errorf("longestCommonPrefix = %q, want %q", got, "caf")
 	}
 }
+
+func TestParseWaive(t *testing.T) {
+	for in, want := range map[string]Command{
+		"waive a test value": {Kind: CmdWaive, Arg: "a test value", Raw: "waive a test value"},
+		"waive":              {Kind: CmdWaive, Raw: "waive"},
+		"waiver":             {Kind: CmdUnknown, Raw: "waiver"},
+	} {
+		if got := ParseCommand(in); got != want {
+			t.Errorf("%q: %+v", in, got)
+		}
+	}
+}

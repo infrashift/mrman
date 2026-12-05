@@ -28,6 +28,15 @@ type HostConfig struct {
 	CAFile string
 	// InsecureSkipVerify disables TLS certificate verification.
 	InsecureSkipVerify bool
+	// SSHAddress is the host:port of the SSH git server of sshadowforge
+	// (sfd-gitd); "" for the other forges.
+	SSHAddress string
+	// KeyFile is a private key that signs for sshadowforge, for a machine;
+	// "" signs with the ssh-agent.
+	KeyFile string
+	// SigningKey names the public key of the ssh-agent that signs for
+	// sshadowforge, when the agent holds more than one.
+	SigningKey string
 	// Warning is a notice for the user about how this host was resolved
 	// — set when the host is untrusted and therefore unauthenticated. ""
 	// when there is nothing to say.
@@ -102,6 +111,9 @@ func ResolveHostConfig(host string, kind forgetypes.Kind, cfg config.ForgeConfig
 		hc.APIBase = entry.APIBase
 		hc.CAFile = entry.CAFile
 		hc.InsecureSkipVerify = entry.InsecureSkipVerify
+		hc.SSHAddress = entry.SSHAddress
+		hc.KeyFile = entry.KeyFile
+		hc.SigningKey = entry.SigningKey
 	}
 	if !HostTrusted(host, cfg) {
 		// No token lookup at all: not even a token_cmd runs for a host
@@ -151,6 +163,8 @@ func kindFromConfigName(name string) (forgetypes.Kind, bool) {
 		return forgetypes.KindAzureDevOps, true
 	case "forgejo", "gitea":
 		return forgetypes.KindForgejo, true
+	case "sshadowforge", "sfd":
+		return forgetypes.KindSshadowforge, true
 	}
 	return "", false
 }

@@ -84,8 +84,9 @@ func (m *Model) setRemoteCommentsVisibility(v forgetypes.PrCommentsVisibility) {
 // loadRemoteCommentsOnOpen fetches discussions right after a PR opens, so
 // the existing conversation is on screen before the reviewer starts reading.
 func (m *Model) loadRemoteCommentsOnOpen() tea.Cmd {
+	findings := m.loadForgeFindings()
 	if !m.App.RequestRemoteComments() {
-		return nil
+		return findings
 	}
-	return m.drainRemoteCommentsLoad()
+	return tea.Batch(m.drainRemoteCommentsLoad(), findings)
 }

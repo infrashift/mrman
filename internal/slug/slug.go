@@ -269,11 +269,16 @@ func Parse(s string) (Slug, error) {
 }
 
 // parsePr parses the host-qualified remainder of a PR slug:
-// <host>/<repo-path...>/pr/<number> with at least two repo path segments.
+// <host>/<repo-path...>/pr/<number> with at least two repo path segments,
+// or one on sshadowforge, whose repositories have a name and no owner.
 func parsePr(forge forgetypes.Kind, rest string) (PrSlug, error) {
 	parts := strings.Split(rest, "/")
-	// host + >=2 repo segments + "pr" + number.
-	if len(parts) < 5 {
+	// host + >=2 repo segments (1 on sshadowforge) + "pr" + number.
+	minParts := 5
+	if forge == forgetypes.KindSshadowforge {
+		minParts = 4
+	}
+	if len(parts) < minParts {
 		return PrSlug{}, fmt.Errorf("%w: %s", ErrInvalidShape, rest)
 	}
 	prKeyword := parts[len(parts)-2]

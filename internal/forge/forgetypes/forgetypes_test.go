@@ -65,3 +65,16 @@ func TestPrSessionKeyShortHead(t *testing.T) {
 		t.Errorf("short ShortHead = %q", got)
 	}
 }
+
+func TestSshadowforgeKind(t *testing.T) {
+	if KindSshadowforge.SlugPrefix() != "sfd" {
+		t.Errorf("prefix %q", KindSshadowforge.SlugPrefix())
+	}
+	if k, ok := KindFromSlugPrefix("sfd"); !ok || k != KindSshadowforge {
+		t.Errorf("kind %q %v", k, ok)
+	}
+	r := Repository{Kind: KindSshadowforge, Host: "forge.example", Name: "hello"}
+	if got := r.Slug(); got != "hello" {
+		t.Errorf("a repository with no owner: slug %q", got)
+	}
+}

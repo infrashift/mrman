@@ -69,7 +69,7 @@ func (f *submitForge) ListReviewSummaries(context.Context, *forge.PullRequestDet
 	return nil, nil
 }
 func (f *submitForge) ReviewMetadata(context.Context, *forge.PullRequestDetails) (*forge.ReviewMetadata, error) {
-	return &forge.ReviewMetadata{}, nil
+	return &forge.ReviewMetadata{ViewerLogin: "bot"}, nil
 }
 func (f *submitForge) CreateReview(_ context.Context, _ *forge.PullRequestDetails, req forge.CreateReviewRequest) (*forge.SubmitResult, error) {
 	f.requests = append(f.requests, req)

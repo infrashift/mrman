@@ -14,6 +14,12 @@ mrman pr https://dev.azure.com/org/proj/_git/repo/pullrequest/42 --vizzini-repor
 
 `--vizzini-report` works with `mrman pr` / `mr`, `--patch`, and local reviews.
 
+On [SSHadowForge](../../forges/sshadowforge/#findings-summaries-and-waivers),
+the forge keeps the findings itself. mrman loads the findings of the head into
+this view with no report file, and `:waive <reason>` waives one. The header
+then reads `forge findings · risk N · K findings`, and the score of the diff
+does not make them stale: the forge chose them for the head.
+
 ## What you see
 
 - **Header:** `vizzini 72 (diff 41·model 72) · 9 findings`. This is the report's risk score: the deterministic diff score and the model's own estimate. When the report suggests auto-approval, the header says so, but that is only a suggestion.

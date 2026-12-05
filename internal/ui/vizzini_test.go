@@ -11,6 +11,7 @@ import (
 
 	"github.com/infrashift/mrman/internal/app"
 	"github.com/infrashift/mrman/internal/config"
+	"github.com/infrashift/mrman/internal/forge"
 	"github.com/infrashift/mrman/internal/input"
 	"github.com/infrashift/mrman/internal/risk"
 )
@@ -248,6 +249,11 @@ func TestHeadlessVizzini(t *testing.T) {
 	b, _ := json.Marshal(PrSessionOutput{Vizzini: out})
 	if !strings.Contains(string(b), `"vizzini":{"report":`) || !strings.Contains(string(b), `"start_line":2`) {
 		t.Errorf("json %s", b)
+	}
+	caps, _ := json.Marshal(PrSessionOutput{Forge: "sshadowforge", Capabilities: &forge.Capabilities{StructuredFindings: true}})
+	if !strings.Contains(string(caps), `"forge":"sshadowforge","capabilities":{`) || !strings.Contains(string(caps), `"structured_findings":true`) ||
+		!strings.Contains(string(caps), `"summary_threads":false`) {
+		t.Errorf("the forge and its capabilities: %s", caps)
 	}
 	if b, _ := json.Marshal(PrSessionOutput{}); strings.Contains(string(b), "vizzini") {
 		t.Error("no report, no vizzini key")

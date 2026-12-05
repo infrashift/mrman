@@ -89,10 +89,15 @@ func TestCapabilitiesEverythingSupported(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	// These three say what kind of forge it is, not what GitHub lacks:
+	// findings as data (sshadowforge), and dispositions and summary threads
+	// (Azure DevOps). GitHub has none of them.
+	traits := map[string]bool{"StructuredFindings": true, "ThreadDispositions": true, "SummaryThreads": true}
 	caps := reflect.ValueOf(d.Capabilities())
 	for i := 0; i < caps.NumField(); i++ {
-		if !caps.Field(i).Bool() {
-			t.Errorf("capability %s must be true for GitHub", caps.Type().Field(i).Name)
+		name := caps.Type().Field(i).Name
+		if caps.Field(i).Bool() == traits[name] {
+			t.Errorf("capability %s must be %v for GitHub", name, !traits[name])
 		}
 	}
 }
