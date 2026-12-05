@@ -80,7 +80,7 @@ driver against a stack of the forge.
 | `ReviewMetadata` | `GET /v1/whoami` for the viewer, and the approvals (30004) with their head for `CommitScopedReviews` |
 | `CreateReview` | 30003 with `anchor` for each inline comment, 30003 for the body, then 30004 for approve or request changes |
 | `ThreadReplier.ReplyToThread` | 30003 with `reply_to` |
-| `ThreadResolver.ResolveOwnThread` | On a thread whose root is an own advisory: 30010 with the form `resolution`. On a thread of a person: refused, **forge gap 3** |
+| `ThreadResolver.ResolveOwnThread` | On a thread whose root is an own advisory: 30010 with the form `resolution`. On an own thread of a person: 30003 with the tag `resolves` (forge gap 3, closed by ADR-0069 of the forge) |
 | `SummaryEditor.EditOwnSummary` | No edit in an event log. Not implemented |
 
 ## Gaps on the forge side
@@ -99,7 +99,9 @@ driver against a stack of the forge.
    false. The driver resolves only the threads of its own advisories
    (30010 `resolution`), which is what `vizzini-bot` needs; it refuses the
    others with `ErrorUnsupported`. Recorded as an issue in sshadowforge;
-   not in this plan.
+   not in this plan. **Closed 2026-12-05:** the forge added the tags
+   `resolves` and `reopens` of kind 30003 (its PLAN v12, ADR-0069), and the
+   driver resolves an own thread of a person with them (ADR-0006).
 
 ## Parts
 

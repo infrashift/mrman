@@ -85,7 +85,7 @@ from the mirror. The base of the diff is the fork point of the head.
 | Request changes | **—** see below |
 | Review summaries | ✓ comments with no anchor, and the summaries of agents |
 | Review threads | ✓ |
-| Thread resolution | ~ findings of agents only — see below |
+| Thread resolution | ✓ — see below |
 | Multi-line comments | ✓ |
 | Per-commit range diff | ✓ from the mirror |
 | Atomic submit | **—** one event for each comment |
@@ -110,14 +110,21 @@ still in the log, and a reload shows them.
 ### Thread resolution
 
 The forge has a state for the **finding** of an agent: open, resolved,
-withdrawn, waived or outdated. It has no state for the thread of a person.
-So:
+withdrawn, waived or outdated. It also has a state for the thread of a
+person: open or resolved. The author of the thread and the author of the pull
+request can resolve and reopen it (the forge's ADR-0069). So:
 
 - A thread that starts with a finding shows the state of the finding. A
   resolved, withdrawn or waived finding shows as resolved; an outdated one as
   outdated.
-- `mrman review resolve` resolves a finding that **your own identity** wrote,
-  with a resolution for the head. It refuses the thread of a person.
+- A thread that starts with a comment of a person shows its own state.
+- `mrman review resolve` resolves a thread that **your own identity**
+  started. On a finding it writes a resolution for the head. On a comment it
+  writes a comment with the tag `resolves`, with your reply as its body.
+- A resolution with no reply does not show as a comment, as on the other
+  forges.
+- An SSHadowForge older than PLAN v12 gives the thread of a person no state.
+  There, `mrman review resolve` refuses that thread as not supported.
 
 ## Findings, summaries and waivers
 

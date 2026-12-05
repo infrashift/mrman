@@ -106,9 +106,12 @@ func (d *Driver) ID() forgetypes.Kind { return forgetypes.KindSshadowforge }
 // and no edit; a review request is a job of the forge, not a filter.
 func (d *Driver) Capabilities() forge.Capabilities {
 	return forge.Capabilities{
-		Approve:           true,
-		ReviewSummaries:   true,
-		ReviewThreads:     true,
+		Approve:         true,
+		ReviewSummaries: true,
+		ReviewThreads:   true,
+		// A thread of a person has a state (ADR-0069 of the forge), and a
+		// thread of a finding has the state of its finding.
+		ThreadResolution:  true,
 		MultiLineComments: true,
 		CommitRangeDiff:   true,
 		// forge.Advisor and forge.Waiver (threads.go, write.go).
