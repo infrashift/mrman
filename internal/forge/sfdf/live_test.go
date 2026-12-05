@@ -54,9 +54,9 @@ func liveFP(t *testing.T) string {
 }
 
 // TestLiveSshadowforge runs the driver against a stack of the forge: as a
-// person, a review with an anchored comment and an approval, a reply and a
-// waiver; as an agent machine, two findings and a summary, the resolution
-// of one finding, and the reads.
+// person, a review with an anchored comment and an approval, a reply, a
+// waiver and the resolution of the own thread; as an agent machine, two
+// findings and a summary, the resolution of one finding, and the reads.
 func TestLiveSshadowforge(t *testing.T) {
 	e, missing := livetest.SFD()
 	if missing != "" {
@@ -77,6 +77,30 @@ func TestLiveSshadowforge(t *testing.T) {
 	pr := liveOpen(ctx, t, reader, repo, e)
 	thread := liveReview(ctx, t, person, reader, pr, e.File)
 	liveFindings(ctx, t, agent, person, reader, pr, e.File, thread)
+	if !e.PersonInAgent() {
+		t.Log("the person signs with a plain key, which cannot read, so it cannot resolve its thread; the lab part mrman of the forge does it with a person certificate")
+		return
+	}
+	liveResolve(ctx, t, person, reader, pr, thread)
+}
+
+// liveResolve: the person resolves the own thread with a reply (ADR-0069 of
+// the forge), and a second call finds it resolved. A resolution reads the
+// threads and the viewer first, so the person needs a certificate.
+func liveResolve(ctx context.Context, t *testing.T, person, reader *Driver, pr *forge.PullRequestDetails, thread string) {
+	t.Helper()
+	if got, err := person.ResolveOwnThread(ctx, pr, thread, "live: renamed"); err != nil || got != forge.ResolveResolved {
+		t.Fatalf("resolve the thread of the person: %q %v", got, err)
+	}
+	eventually(t, "the thread of the person resolved", func() (bool, error) {
+		threads, err := reader.ListReviewThreads(ctx, pr)
+		return slices.ContainsFunc(threads, func(th forge.RemoteReviewThread) bool {
+			return th.ID == thread && th.IsResolved && th.Comments[len(th.Comments)-1].Body == "live: renamed"
+		}), err
+	})
+	if got, err := person.ResolveOwnThread(ctx, pr, thread, ""); err != nil || got != forge.ResolveAlreadyResolved {
+		t.Errorf("resolve the thread of the person again: %q %v", got, err)
+	}
 }
 
 func liveOpen(ctx context.Context, t *testing.T, d *Driver, repo forgetypes.Repository, e livetest.SFDEnv) *forge.PullRequestDetails {
@@ -164,8 +188,8 @@ func liveFindings(ctx context.Context, t *testing.T, agent, person, reader *Driv
 	finding.FP, finding.Severity, finding.Body = fpB, "minor", "live finding B"
 	idB := post(finding)
 	post(forge.Advisory{Form: forge.FormSummary, Verdict: "findings", Risk: 20, Body: "live summary"})
-	if _, err := agent.ResolveOwnThread(ctx, pr, personThread, ""); !forge.IsKind(err, forge.ErrorUnsupported) {
-		t.Errorf("a thread of a person: %v", err)
+	if _, err := agent.ResolveOwnThread(ctx, pr, personThread, ""); !forge.IsKind(err, forge.ErrorForbidden) {
+		t.Errorf("the agent resolves a thread of a person: %v", err)
 	}
 	if got, err := agent.ResolveOwnThread(ctx, pr, idA, "live: fixed"); err != nil || got != forge.ResolveResolved {
 		t.Fatalf("resolve A: %q %v", got, err)

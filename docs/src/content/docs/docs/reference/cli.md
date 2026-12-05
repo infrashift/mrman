@@ -386,12 +386,14 @@ a review thread node id (`PRRT_…`) on GitHub, a discussion id on GitLab, a
 thread number on Azure DevOps. On GitLab a single comment that was never
 started as a thread cannot be resolved, and is reported as failed.
 
-On SSHadowForge, the thread id is the event id of a finding, and mrman
-resolves only a finding of an agent that the identity of the key wrote. The
-resolution is an advisory for the head, and `--reply` is its body, not a
-comment of its own: an agent has the relation `agent`, which writes advisories
-and not comments. The thread of a person is reported as failed, because the
-forge has no resolved state for it.
+On SSHadowForge, the thread id is the event id of the first comment or
+finding of the thread, and mrman resolves only a thread that the identity of
+the key started. On a finding of an agent, the resolution is an advisory for
+the head, and `--reply` is its body, not a comment of its own: an agent has
+the relation `agent`, which writes advisories and not comments. On a thread of
+a person, the resolution is a comment with the tag `resolves`, and `--reply`
+is its body. An SSHadowForge older than its PLAN v12 has no state for the
+thread of a person, so that thread is reported as failed there.
 
 ### `review reply`
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -175,11 +176,11 @@ func (d *Driver) ReplyToThread(ctx context.Context, pr *forge.PullRequestDetails
 	return acc.EventID, nil
 }
 
-// ResolveOwnThread resolves the thread of an own finding with the form
-// resolution for the head of pr; the reply is its body. An agent has the
-// relation agent, which writes advisories and not comments, so the reply is
-// not a comment of its own. The forge has no state of a thread of a person
-// (ISSUE-026 of the forge): such a thread is refused.
+// ResolveOwnThread resolves an own thread. The thread of an own finding
+// gets the form resolution for the head of pr, with the reply as its body:
+// an agent has the relation agent, which writes advisories and not
+// comments. The thread of an own comment gets a comment (30003) with the
+// tag resolves and the reply as its body (ADR-0069 of the forge).
 func (d *Driver) ResolveOwnThread(ctx context.Context, pr *forge.PullRequestDetails, threadID, reply string) (forge.ResolveOutcome, error) {
 	const op = "resolve_thread"
 	report, err := d.ListFindings(ctx, pr)
@@ -192,8 +193,11 @@ func (d *Driver) ResolveOwnThread(ctx context.Context, pr *forge.PullRequestDeta
 			f = &report.Findings[i]
 		}
 	}
-	if f == nil || f.Form != forge.FormFinding {
-		return "", d.unsupported(op, "sshadowforge resolves only the thread of a finding of an agent")
+	if f == nil {
+		return d.resolvePersonThread(ctx, pr, threadID, reply)
+	}
+	if f.Form != forge.FormFinding {
+		return "", d.unsupported(op, "sshadowforge resolves the thread of a finding, not of a "+f.Form)
 	}
 	meta, err := d.ReviewMetadata(ctx, pr)
 	if err != nil {
@@ -211,6 +215,52 @@ func (d *Driver) ResolveOwnThread(ctx context.Context, pr *forge.PullRequestDeta
 	if err != nil {
 		return "", err
 	}
+	return forge.ResolveResolved, nil
+}
+
+// resolvePersonThread resolves the thread threadID that a comment of the
+// viewer starts. The forge also lets the author of the pull request do it,
+// but ResolveOwnThread closes only the threads of the viewer. A forge that
+// gives a thread of a person no state does not know the tag resolves, so
+// the driver refuses before it writes.
+func (d *Driver) resolvePersonThread(ctx context.Context, pr *forge.PullRequestDetails, threadID, reply string) (forge.ResolveOutcome, error) {
+	const op = "resolve_thread"
+	p, err := payloadOf(pr)
+	if err != nil {
+		return "", err
+	}
+	threads, err := d.threadList(ctx, pr)
+	if err != nil {
+		return "", err
+	}
+	idx := slices.IndexFunc(threads, func(t apiThread) bool { return t.ID == threadID })
+	if idx < 0 || len(threads[idx].Comments) == 0 || threads[idx].Comments[0].ID != threadID {
+		return "", forge.NewError(forgetypes.KindSshadowforge, op, d.opts.Host, forge.ErrorNotFound,
+			fmt.Errorf("no thread %s on the pull request", threadID))
+	}
+	t := threads[idx]
+	if t.Comments[0].Kind != wire.KindComment {
+		return "", d.unsupported(op, "sshadowforge resolves the thread of a comment or of a finding")
+	}
+	if t.State == "" {
+		return "", d.unsupported(op, "this sshadowforge gives a thread of a person no state; it needs ADR-0069 of the forge")
+	}
+	meta, err := d.ReviewMetadata(ctx, pr)
+	if err != nil {
+		return "", err
+	}
+	if t.Comments[0].Subject != meta.ViewerLogin {
+		return "", forge.NewError(forgetypes.KindSshadowforge, op, d.opts.Host, forge.ErrorForbidden,
+			fmt.Errorf("the thread is of %s, not of %s", t.Comments[0].Subject, meta.ViewerLogin))
+	}
+	if t.State == stateResolved {
+		return forge.ResolveAlreadyResolved, nil
+	}
+	acc, err := d.gw.submit(ctx, op, wire.NewEvent(wire.KindComment, append(base(p), []string{"resolves", threadID}), reply), "")
+	if err != nil {
+		return "", err
+	}
+	d.waitFor(ctx, p, []string{acc.EventID})
 	return forge.ResolveResolved, nil
 }
 

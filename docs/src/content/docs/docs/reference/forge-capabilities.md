@@ -50,7 +50,7 @@ declares, so it does not drift from the code.
 | Request changes | ✓ | ✓ (15.11+) | ✓ | ✓ (vote) | **—** |
 | Review summaries | ✓ | **—** | ✓ | **—** | ✓ |
 | Review threads | ✓ | ✓ | ✓ (synthesized) | ✓ | ✓ |
-| Thread resolution | ✓ | ✓ | ~ approximated | ✓ | ~ findings only |
+| Thread resolution | ✓ | ✓ | ~ approximated | ✓ | ✓ |
 | Outdated threads | ✓ | **—** | ~ approximated | **—** | ~ findings only |
 | Multi-line comments | ✓ | ✓ | **—** downgraded | ✓ | ✓ |
 | Per-commit range diff | ✓ | ✓ | local checkout only | **—** | ✓ (mirror) |
@@ -133,7 +133,7 @@ review edit` changes a pull-request-level comment. They work on
 GitHub, GitHub Enterprise Server, GitLab and Azure DevOps. Forgejo, Gitea and
 Codeberg report them as not supported: that driver synthesizes threads from
 loose comments, so there is no forge thread to write to. SSHadowForge
-supports `reply`, and `resolve` for the findings of agents only; it has no
+supports `reply` and `resolve`; it has no
 `edit`, because an event in its log does not change. Everywhere, `resolve` closes only threads the token's own identity
 started, and `edit` changes only comments it wrote.
 

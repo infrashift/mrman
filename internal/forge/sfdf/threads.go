@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/infrashift/mrman/internal/forge"
 	"github.com/infrashift/mrman/internal/forge/sfdf/wire"
@@ -13,6 +14,9 @@ var (
 	_ forge.Advisor = (*Driver)(nil)
 	_ forge.Waiver  = (*Driver)(nil)
 )
+
+// stateResolved is the state of a resolved thread of a person.
+const stateResolved = "resolved"
 
 // The states of a finding that close its thread.
 var closedStates = map[string]bool{"resolved": true, "withdrawn": true, "waived": true}
@@ -35,15 +39,24 @@ func (d *Driver) ListFindings(ctx context.Context, pr *forge.PullRequestDetails)
 	return &out, nil
 }
 
-func (d *Driver) threads(ctx context.Context, pr *forge.PullRequestDetails) ([]apiThread, map[string]forge.Finding, error) {
+// threadList reads the threads of a pull request.
+func (d *Driver) threadList(ctx context.Context, pr *forge.PullRequestDetails) ([]apiThread, error) {
 	p, err := payloadOf(pr)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var out struct {
 		Threads []apiThread `json:"threads"`
 	}
 	if err = d.gw.get(ctx, "list_review_threads", "/v1/items/"+url.PathEscape(p.ID)+"/threads", &out); err != nil {
+		return nil, err
+	}
+	return out.Threads, nil
+}
+
+func (d *Driver) threads(ctx context.Context, pr *forge.PullRequestDetails) ([]apiThread, map[string]forge.Finding, error) {
+	threads, err := d.threadList(ctx, pr)
+	if err != nil {
 		return nil, nil, err
 	}
 	fs, err := d.ListFindings(ctx, pr)
@@ -54,12 +67,21 @@ func (d *Driver) threads(ctx context.Context, pr *forge.PullRequestDetails) ([]a
 	for _, f := range fs.Findings {
 		byID[f.ID] = f
 	}
-	return out.Threads, byID, nil
+	return threads, byID, nil
+}
+
+// silent tells if c only changed the state of its thread: an action with
+// no reply. The lists leave it out, as the other forges show no comment
+// for a resolution.
+func silent(c apiComment) bool {
+	return c.Action != "" && strings.TrimSpace(c.Body) == ""
 }
 
 // ListReviewThreads returns the threads with an anchor. A thread of a
 // finding shows its severity; it is resolved when its agent resolved or
-// withdrew it or a maintainer waived it, and outdated on an older head.
+// withdrew it or a maintainer waived it, and outdated on an older head. A
+// thread of a person has the state that the forge gives it (ADR-0069 of
+// the forge): an author of the thread or of the pull request resolves it.
 func (d *Driver) ListReviewThreads(ctx context.Context, pr *forge.PullRequestDetails) ([]forge.RemoteReviewThread, error) {
 	threads, findings, err := d.threads(ctx, pr)
 	if err != nil {
@@ -85,9 +107,13 @@ func (d *Driver) ListReviewThreads(ctx context.Context, pr *forge.PullRequestDet
 			if rt.IsResolved {
 				rt.Disposition = f.State
 			}
+		} else {
+			rt.IsResolved = t.State == stateResolved
 		}
 		for _, c := range t.Comments {
-			rt.Comments = append(rt.Comments, comment(c, findings))
+			if !silent(c) {
+				rt.Comments = append(rt.Comments, comment(c, findings))
+			}
 		}
 		out = append(out, rt)
 	}
@@ -107,6 +133,9 @@ func (d *Driver) ListReviewSummaries(ctx context.Context, pr *forge.PullRequestD
 			continue
 		}
 		for _, c := range t.Comments {
+			if silent(c) {
+				continue
+			}
 			rc := comment(c, findings)
 			out = append(out, forge.RemoteReviewSummary{ID: rc.ID, Author: rc.Author, Body: rc.Body,
 				State: forge.ReviewCommented, CreatedAt: rc.CreatedAt})

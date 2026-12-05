@@ -40,12 +40,19 @@ type apiComment struct {
 	Body      string     `json:"body"`
 	CreatedAt time.Time  `json:"created_at"`
 	Anchor    *apiAnchor `json:"anchor"`
+	// Action is "resolve" or "reopen" on a comment that changed the state
+	// of its thread (ADR-0069 of the forge).
+	Action string `json:"action"`
 }
 
 // apiThread is GET /v1/items/{id}/threads: the first comment and its
 // answers.
 type apiThread struct {
-	ID       string       `json:"id"`
+	ID string `json:"id"`
+	// State is "open" or "resolved" for a thread of a person, and the
+	// stored state of the finding for a thread of an advisory. A forge
+	// before ADR-0069 sends no state.
+	State    string       `json:"state"`
 	Anchor   *apiAnchor   `json:"anchor"`
 	Comments []apiComment `json:"comments"`
 }

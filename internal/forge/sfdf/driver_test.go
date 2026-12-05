@@ -234,8 +234,18 @@ func TestThreadsSummariesAndFindings(t *testing.T) {
 				map[string]any{"id": "f1", "kind": 30010, "subject": "acp/agent:vizzini", "body": "a bug", "created_at": at},
 				map[string]any{"id": "c2", "kind": 30003, "subject": "forge/user:alice", "reply_to": "f1", "body": "no", "created_at": at},
 			}},
-		map[string]any{"id": "c3", "anchor": map[string]any{"path": "a.txt", "start": 1, "end": 1, "side": "old"},
+		map[string]any{"id": "c3", "state": "open", "anchor": map[string]any{"path": "a.txt", "start": 1, "end": 1, "side": "old"},
 			"comments": []any{map[string]any{"id": "c3", "kind": 30003, "subject": "forge/user:bob", "body": "why", "created_at": at}}},
+		map[string]any{"id": "c4", "state": "resolved", "anchor": map[string]any{"path": "a.txt", "start": 4, "end": 4, "side": "new"},
+			"comments": []any{
+				map[string]any{"id": "c4", "kind": 30003, "subject": "forge/user:bob", "body": "typo", "created_at": at},
+				map[string]any{"id": "c5", "kind": 30003, "subject": "forge/user:bob", "reply_to": "c4", "action": "resolve", "created_at": at},
+			}},
+		map[string]any{"id": "c6", "state": "resolved", "comments": []any{
+			map[string]any{"id": "c6", "kind": 30003, "subject": "forge/user:bob", "body": "a general note", "created_at": at},
+			map[string]any{"id": "c7", "kind": 30003, "subject": "forge/user:bob", "reply_to": "c6", "action": "resolve", "created_at": at},
+			map[string]any{"id": "c8", "kind": 30003, "subject": "forge/user:bob", "reply_to": "c6", "action": "reopen", "body": "again", "created_at": at},
+		}},
 		map[string]any{"id": "s1", "comments": []any{
 			map[string]any{"id": "s1", "kind": 30010, "subject": "acp/agent:vizzini", "body": "one bug", "created_at": at}}},
 		map[string]any{"id": "o1", "anchor": map[string]any{"path": "a.txt", "start": 1, "end": 1, "side": "new"},
@@ -250,7 +260,7 @@ func TestThreadsSummariesAndFindings(t *testing.T) {
 	}, "waivers": []any{map[string]any{"id": "w1", "subject": "forge/user:alice", "fp": "v1:aa", "reason": "fine"}}}
 	ctx := context.Background()
 	threads, err := f.d.ListReviewThreads(ctx, pr)
-	if err != nil || len(threads) != 3 {
+	if err != nil || len(threads) != 4 {
 		t.Fatalf("threads %+v %v", threads, err)
 	}
 	t0 := threads[0]
@@ -261,11 +271,15 @@ func TestThreadsSummariesAndFindings(t *testing.T) {
 	if t1 := threads[1]; t1.Side != forge.SideOld || t1.StartLine != nil || t1.IsResolved || t1.Comments[0].Body != "why" {
 		t.Errorf("the thread of a person %+v", t1)
 	}
-	if !threads[2].IsOutdated || threads[2].IsResolved {
-		t.Errorf("an outdated finding %+v", threads[2])
+	if t2 := threads[2]; t2.ID != "c4" || !t2.IsResolved || len(t2.Comments) != 1 {
+		t.Errorf("a resolved thread of a person shows no comment for the resolution: %+v", t2)
+	}
+	if !threads[3].IsOutdated || threads[3].IsResolved {
+		t.Errorf("an outdated finding %+v", threads[3])
 	}
 	sums, err := f.d.ListReviewSummaries(ctx, pr)
-	if err != nil || len(sums) != 1 || !strings.HasPrefix(sums[0].Body, "**Review summary** (findings, risk 70)") {
+	if err != nil || len(sums) != 3 || sums[0].Body != "a general note" || sums[1].Body != "again" ||
+		!strings.HasPrefix(sums[2].Body, "**Review summary** (findings, risk 70)") {
 		t.Errorf("summaries %+v %v", sums, err)
 	}
 	fs, err := f.d.ListFindings(ctx, pr)

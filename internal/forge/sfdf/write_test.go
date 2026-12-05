@@ -33,6 +33,57 @@ func tagsOf(t *testing.T, g *fakeGateway, i int) (int, []string, string) {
 
 func u32(n uint32) *uint32 { return new(n) }
 
+// A thread of a person: the viewer resolves its own thread with a comment
+// that has the tag resolves (ADR-0069 of the forge), and nothing else.
+func TestResolveOwnPersonThread(t *testing.T) {
+	f := newFixture(t)
+	pr := f.open(t)
+	ctx := context.Background()
+	f.gw.answers["/v1/items/"+prID+"/findings?head="+pr.HeadSHA] = map[string]any{"findings": []any{}}
+	root := func(id, subject string, kind int) []any {
+		return []any{map[string]any{"id": id, "kind": kind, "subject": subject, "body": "why?"}}
+	}
+	f.gw.answers["/v1/items/"+prID+"/threads"] = map[string]any{"threads": []any{
+		map[string]any{"id": "mine", "state": "open", "comments": root("mine", "forge/user:alice", 30003)},
+		map[string]any{"id": "done", "state": "resolved", "comments": root("done", "forge/user:alice", 30003)},
+		map[string]any{"id": "bobs", "state": "open", "comments": root("bobs", "forge/user:bob", 30003)},
+		map[string]any{"id": "old", "comments": root("old", "forge/user:alice", 30003)},
+		map[string]any{"id": "note", "comments": root("note", "forge/user:alice", 30010)},
+	}}
+	got, err := f.d.ResolveOwnThread(ctx, pr, "mine", "renamed")
+	if err != nil || got != forge.ResolveResolved || len(f.gw.posts) != 1 {
+		t.Fatalf("resolve %q %v (%d posts)", got, err, len(f.gw.posts))
+	}
+	kind, tags, body := tagsOf(t, f.gw, 0)
+	if kind != 30003 || len(tags) != 3 || tags[2] != "resolves=mine" || body != "renamed" {
+		t.Errorf("the resolution %d %v %q", kind, tags, body)
+	}
+	if got, err = f.d.ResolveOwnThread(ctx, pr, "done", ""); err != nil || got != forge.ResolveAlreadyResolved {
+		t.Errorf("already resolved: %q %v", got, err)
+	}
+	for id, want := range map[string]forge.ErrorKind{"bobs": forge.ErrorForbidden, "old": forge.ErrorUnsupported,
+		"note": forge.ErrorUnsupported, "nothing": forge.ErrorNotFound} {
+		if _, err = f.d.ResolveOwnThread(ctx, pr, id, ""); !forge.IsKind(err, want) {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	if len(f.gw.posts) != 1 {
+		t.Errorf("a refusal wrote an event: %d posts", len(f.gw.posts))
+	}
+	f.gw.failAfter = len(f.gw.posts)
+	if _, err = f.d.ResolveOwnThread(ctx, pr, "mine", ""); err == nil {
+		t.Error("a refused resolution")
+	}
+	delete(f.gw.answers, "/v1/whoami")
+	if _, err = f.d.ResolveOwnThread(ctx, pr, "mine", ""); err == nil {
+		t.Error("no whoami")
+	}
+	delete(f.gw.answers, "/v1/items/"+prID+"/threads")
+	if _, err = f.d.ResolveOwnThread(ctx, pr, "mine", ""); err == nil {
+		t.Error("no threads")
+	}
+}
+
 func TestCreateReview(t *testing.T) {
 	f := newFixture(t)
 	pr := f.open(t)
@@ -216,10 +267,8 @@ func TestResolveOwnThread(t *testing.T) {
 	if _, err = f.d.ResolveOwnThread(ctx, pr, "theirs", ""); !forge.IsKind(err, forge.ErrorForbidden) {
 		t.Errorf("a finding of another subject: %v", err)
 	}
-	for _, id := range []string{"sum", "a-thread-of-a-person"} {
-		if _, err = f.d.ResolveOwnThread(ctx, pr, id, ""); !forge.IsKind(err, forge.ErrorUnsupported) {
-			t.Errorf("%s: %v", id, err)
-		}
+	if _, err = f.d.ResolveOwnThread(ctx, pr, "sum", ""); !forge.IsKind(err, forge.ErrorUnsupported) {
+		t.Errorf("the thread of a summary: %v", err)
 	}
 	f.gw.failAfter = len(f.gw.posts)
 	if _, err = f.d.ResolveOwnThread(ctx, pr, "mine", ""); err == nil {
